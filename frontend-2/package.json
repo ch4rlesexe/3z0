@@ -22,7 +22,7 @@
     "dompurify": "^3.5.0",
     "gsap": "^3.15.1",
     "lucide-react": "^1.79.0",
-    "motion": "^14.14.0",
+    "motion": "^15.0.3",
     "quill": "^2.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
