@@ -1,14 +1,14 @@
 # 3Z0 — frontend 2: the intelligence terminal
 
-A scroll-driven landing page for 3Z0, built on top of `frontend-idea`. It keeps that app's colours, pages, live-API wiring and demo-data fallback, and replaces the home page with one continuous descent through a 3D structure.
+A scroll-driven landing page and full reader/admin UI for 3Z0, with live-API wiring and demo-data fallback.
 
 ```bash
 cd frontend-2
 npm install
-npm run dev          # http://localhost:5174 (frontend-idea stays on 5173)
+npm run dev          # http://localhost:5174
 ```
 
-Like `frontend-idea`, the dev server proxies `/api` and `/uploads` to the 3Z0 server (`http://localhost:3000`, or set `VITE_API_TARGET`). If the server isn't running, the app switches to built-in demo articles. The footer says which one you're looking at.
+The dev server proxies `/api` and `/uploads` to the 3Z0 server (`http://localhost:3000`, or set `VITE_API_TARGET`). If the server isn't running, the app switches to built-in demo articles. The footer says which one you're looking at.
 
 ## The idea
 
@@ -80,8 +80,8 @@ A scene navigator on the right edge (1280 px and wider) shows where you are and 
 | `/` | The landing page above. |
 | `/blog` | The archive: every article, with filters (below). `/articles` opens the same page. |
 | `/about` | What 3Z0 is, the layers, how findings are handled. **Placeholder copy, written to be edited.** |
-| `/p/:slug` | An article, from `frontend-idea`, with the file line, its generated visual, contents and comments. |
-| `/u/:username` | A profile, from `frontend-idea`. |
+| `/p/:slug` | An article, with the file line, its generated visual, contents and comments. |
+| `/u/:username` | A user profile. |
 
 Nav links: Home, Articles (`/blog`), Research (`/#research`, works from any page), About, Search.
 
@@ -144,7 +144,7 @@ Code: `src/pages/Articles.tsx` (the page), `src/archive/` (data hook, desk shelf
 
 **Not verified:**
 
-- **Frame timing on a real GPU.** Headless Chrome renders WebGL in software, and the browser pane was hidden, so I couldn't measure smoothness the way `frontend-idea`'s hero was measured.
+- **Frame timing on a real GPU.** Headless Chrome renders WebGL in software, and the browser pane was hidden, so smoothness couldn't be measured on a real GPU.
 - Touch scrolling on a real phone, and Safari or Firefox: CSS sticky, the WebGL2 shaders and ScrollTrigger all need a check there.
 - Live mode against the real API, including articles with real cover images (the duotone treatment). The archive's live mode has only been run against the stand-in above.
 

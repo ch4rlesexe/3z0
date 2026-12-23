@@ -36,8 +36,6 @@ More detail: **[docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)** and **[docs/README.m
 | `docs/` | Architecture and operator docs |
 | `tests/` | Jest suites |
 
-`frontend-idea/` is an experimental prototype, not the live shell.
-
 ## Making changes
 
 - Create a branch from `main`.
@@ -55,7 +53,7 @@ npm run ci-smoke
 npm run test:integration
 ```
 
-Full `npm test` needs a configured database (see CI workflow). `frontend-idea/` is optional and not required to run or ship the product.
+Full `npm test` needs a configured database (see CI workflow).
 
 ## Pull requests
 
