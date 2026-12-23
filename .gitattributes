@@ -1,0 +1,3 @@
+# Vite build output is written with LF; keep git from converting it on Windows
+# checkouts so a rebuild doesn't show every asset as modified.
+public/app-shell/** -text

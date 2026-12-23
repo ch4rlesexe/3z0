@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - 3Z0 Blog</title>
+    <link rel="stylesheet" href="/style.css?v=1.2.3">
+    <link rel="stylesheet" href="/auth.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+
+    <meta name="description" content="Login to your 3Z0 Blog account to access your profile, create posts, and interact with the community.">
+    <meta name="keywords" content="login, 3Z0 blog, user account, authentication">
+    <meta name="author" content="3Z0 Blog">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="language" content="English">
+    <meta name="theme-color" content="#2563eb">
+
+
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://3z0.org/login">
+    <meta property="og:title" content="Login - 3Z0 Blog">
+    <meta property="og:description" content="Login to your 3Z0 Blog account">
+    <meta property="og:site_name" content="3Z0 Blog">
+
+
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:url" content="https://3z0.org/login">
+    <meta name="twitter:title" content="Login - 3Z0 Blog">
+    <meta name="twitter:description" content="Login to your 3Z0 Blog account">
+
+
+    <link rel="icon" type="image/png" href="/assets/nobg.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/nobg.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/assets/nobg.png">
+    <link rel="apple-touch-icon" href="/assets/nobg.png">
+
+
+    <script>
+        (function() {
+            const theme = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+</head>
+<body>
+    <div id="navbar-container"></div>
+
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <a href="/" class="auth-logo">
+                    <i class="fas fa-home"></i>
+                    <span>3Z0 Blog</span>
+                </a>
+                <h1>Welcome Back</h1>
+                <p>Sign in to your account to continue</p>
+            </div>
+
+            <form id="login-form" class="auth-form">
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <div class="input-group">
+                        <i class="fas fa-envelope"></i>
+                        <input type="email" id="email" name="email" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <div class="input-group">
+                        <i class="fas fa-lock"></i>
+                        <input type="password" id="password" name="password" required>
+                        <button type="button" class="password-toggle" data-input="password">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-options">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="remember" name="remember">
+                        <span class="checkmark"></span>
+                        Remember me
+                    </label>
+                    <a href="/forgot-password" class="forgot-link">Forgot password?</a>
+                </div>
+
+
+                <div id="captcha-container" class="m-16-0 min-h-0"></div>
+
+
+                <div id="twofa-group" class="form-group d-none">
+                    <label for="twofa_code">Authenticator code</label>
+                    <div class="input-group">
+                        <i class="fas fa-shield-alt"></i>
+                        <input type="text" id="twofa_code" name="twofa_code"
+                               inputmode="numeric" autocomplete="one-time-code"
+                               pattern="[0-9A-Za-z\s\-]{6,12}" maxlength="12"
+                               placeholder="6-digit code or backup code">
+                    </div>
+                    <small class="text-muted">Open your authenticator app, or enter a backup code.</small>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full">
+                    <span class="btn-text">Sign In</span>
+                    <span class="btn-loading">
+                        <i class="fas fa-spinner fa-spin"></i>
+                    </span>
+                </button>
+
+                <div id="error" class="error-message"></div>
+                <div id="success" class="success-message d-none"></div>
+
+                <div class="auth-divider">
+                    <span>or</span>
+                </div>
+
+                <div class="social-auth">
+                    <button type="button" class="btn btn-social btn-google">
+                        <i class="fab fa-google"></i>
+                        Continue with Google
+                    </button>
+                    <button type="button" class="btn btn-social btn-github">
+                        <i class="fab fa-github"></i>
+                        Continue with GitHub
+                    </button>
+                </div>
+            </form>
+
+            <div class="auth-footer">
+                <p>Don't have an account? <a href="/signup">Sign up</a></p>
+            </div>
+        </div>
+
+        <div class="auth-background">
+            <div class="auth-illustration">
+                <i class="fas fa-user-circle"></i>
+            </div>
+        </div>
+    </div>
+
+
+    <button class="theme-toggle" aria-label="Toggle theme">
+        <i class="fas fa-moon"></i>
+    </button>
+
+    <div id="footer-container"></div>
+    <script src="/js/theme.js"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/js/cookie-consent.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/layout.js"></script>
+    <script src="/js/oauth-public-ui.js"></script>
+    <script src="/js/notifications-toast.js"></script>
+    <script src="/js/main.js"></script>
+    <script src="/js/announcements-banner.js"></script>
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (typeof loadSiteChrome === 'function') loadSiteChrome();
+    });
+    </script>
+    <script>
+    let _turnstileWidgetId = null;
+    window.__onTurnstileReady = function () {
+        const el = document.getElementById('captcha-container');
+        if (!el || !window.turnstile || !window.__turnstileSiteKey) return;
+        _turnstileWidgetId = window.turnstile.render(el, {
+            sitekey: window.__turnstileSiteKey,
+            theme: 'dark',
+            callback: function (token) {
+                window.__turnstileToken = token;
+            },
+            'expired-callback': function () {
+                window.__turnstileToken = null;
+            },
+            'error-callback': function () {
+                window.__turnstileToken = null;
+            }
+        });
+    };
+
+    function resetCaptcha() {
+        window.__turnstileToken = null;
+        if (_turnstileWidgetId !== null && window.turnstile) {
+            try { window.turnstile.reset(_turnstileWidgetId); } catch (_) { /* no-op */ }
+        }
+    }
+
+    (async function loadCaptchaConfig() {
+        try {
+            const r = await fetch('/api/config/public', { credentials: 'same-origin' });
+            const cfg = await r.json();
+            if (cfg && cfg.captcha && cfg.captcha.enabled && cfg.captcha.siteKey) {
+                window.__turnstileSiteKey = cfg.captcha.siteKey;
+                const s = document.createElement('script');
+                s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=__onTurnstileReady&render=explicit';
+                s.async = true;
+                s.defer = true;
+                document.head.appendChild(s);
+            }
+        } catch (_) { /* dev / offline */ }
+    })();
+    </script>
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Redirect to home if already signed in
+        if (window.authManager && window.authManager._possiblyLoggedIn) {
+            window.location.replace('/');
+            return;
+        }
+        const loginForm = document.getElementById('login-form');
+        const submitBtn = loginForm ? loginForm.querySelector('button[type="submit"]') : null;
+        const errorDiv = document.getElementById('error');
+
+        if (!loginForm || !submitBtn) {
+            console.error('Required form elements not found');
+            return;
+        }
+
+        // Handle form submission
+        loginForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            if (window.__turnstileSiteKey && !window.__turnstileToken) {
+                if (window.toast) await window.toast.alert('Please complete the captcha challenge.');
+                return;
+            }
+            const turnstileToken = window.__turnstileToken || null;
+
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            // Disable submit button and show loading
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                const btnText = submitBtn.querySelector('.btn-text');
+                if (btnText) btnText.textContent = 'Signing In...';
+            }
+            if (errorDiv) {
+                errorDiv.textContent = '';
+            }
+
+            try {
+                const twofaInput = document.getElementById('twofa_code');
+                const twofaGroup = document.getElementById('twofa-group');
+                const twofaCode = twofaInput && twofaGroup && !twofaGroup.classList.contains('d-none')
+                    ? twofaInput.value
+                    : null;
+                const result = await authManager.login(
+                    email,
+                    password,
+                    document.getElementById('remember')?.checked,
+                    twofaCode,
+                    turnstileToken
+                );
+
+                // Challenge phase: server says a code is needed. Reveal the
+                // 2FA field and re-focus so the user can type without an
+                // extra click.
+                if (!result.success && result.twoFactorRequired) {
+                    resetCaptcha();
+                    if (twofaGroup) twofaGroup.classList.remove('d-none');
+                    if (twofaInput) {
+                        twofaInput.value = '';
+                        twofaInput.focus();
+                    }
+                    if (errorDiv) {
+                        // Only show an error message if the user actually
+                        // typed something wrong — on the first challenge
+                        // (no code submitted yet) we don't want to scare them.
+                        errorDiv.textContent = twofaCode ? (result.message || 'Invalid code') : '';
+                    }
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        const btnText = submitBtn.querySelector('.btn-text');
+                        if (btnText) btnText.textContent = 'Verify & Sign In';
+                    }
+                    return;
+                }
+
+                if (result.success) {
+                    // Only allow same-origin relative redirects. Reject
+                    // protocol-relative ('//evil.com') and backslash variants
+                    // ('/\\evil.com') since browsers normalize '\\' to '/' and
+                    // that becomes '//evil.com' — a classic open-redirect.
+                    const urlParams = new URLSearchParams(window.location.search);
+                    const redirectUrl = urlParams.get('redirect');
+                    const safeRedirect = (value) => {
+                        if (!value || typeof value !== 'string') return '/';
+                        const trimmed = value.trim();
+                        if (!trimmed.startsWith('/')) return '/';
+                        if (trimmed.startsWith('//') || trimmed.startsWith('/\\') || trimmed.startsWith('\\')) return '/';
+                        if (/[\u0000-\u001f\u007f]/.test(trimmed)) return '/';
+                        return trimmed;
+                    };
+                    window.location.href = safeRedirect(redirectUrl);
+                } else {
+                    resetCaptcha();
+                    if (errorDiv) {
+                        errorDiv.textContent = result.message || 'Login failed';
+                    }
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        const btnText = submitBtn.querySelector('.btn-text');
+                        if (btnText) btnText.textContent = 'Sign In';
+                    }
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                resetCaptcha();
+                if (errorDiv) {
+                    errorDiv.textContent = 'An error occurred during login';
+                }
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    const btnText = submitBtn.querySelector('.btn-text');
+                    if (btnText) btnText.textContent = 'Sign In';
+                }
+            }
+        });
+
+        // Show message from URL if present
+        const urlParams = new URLSearchParams(window.location.search);
+        const msg = urlParams.get('msg');
+        if (msg && window.toast) {
+            window.toast.success(msg, 6000);
+        }
+
+        if (urlParams.get('verified') === 'true') {
+            const successDiv = document.getElementById('success');
+            if (successDiv) {
+                successDiv.textContent = 'Your email has been successfully verified! Please log in.';
+                successDiv.classList.remove('d-none');
+            }
+            if (window.toast) {
+                window.toast.success('Your email has been successfully verified! Please log in.', 6000);
+            }
+        }
+
+        const mfaFlag = urlParams.get('mfa');
+        if (mfaFlag === 'enabled') {
+            const successDiv = document.getElementById('success');
+            if (successDiv) {
+                successDiv.textContent = 'Two-factor authentication is enabled. Sign in again and enter your authenticator code.';
+                successDiv.classList.remove('d-none');
+            }
+            if (window.toast) {
+                window.toast.success('2FA is enabled. Sign in again with your authenticator app.', 6000);
+            }
+        } else if (mfaFlag === 'disabled') {
+            const successDiv = document.getElementById('success');
+            if (successDiv) {
+                successDiv.textContent = 'Two-factor authentication was disabled. Sign in again with your password.';
+                successDiv.classList.remove('d-none');
+            }
+            if (window.toast) {
+                window.toast.info('2FA disabled. Please sign in again.', 6000);
+            }
+        }
+
+        const oauthMfa = urlParams.get('oauth_mfa') === '1';
+        if (oauthMfa) {
+            const twofaGroup = document.getElementById('twofa-group');
+            const twofaInput = document.getElementById('twofa_code');
+            const emailInput = document.getElementById('email');
+            const passwordInput = document.getElementById('password');
+            const emailGroup = emailInput?.closest('.form-group');
+            const passwordGroup = passwordInput?.closest('.form-group');
+            const rememberGroup = document.getElementById('remember')?.closest('.form-group')
+                || document.getElementById('remember')?.closest('label')?.parentElement;
+            if (emailInput) { emailInput.required = false; emailInput.value = 'oauth@local'; }
+            if (passwordInput) { passwordInput.required = false; passwordInput.value = 'oauth-mfa'; }
+            if (emailGroup) emailGroup.style.display = 'none';
+            if (passwordGroup) passwordGroup.style.display = 'none';
+            if (rememberGroup) rememberGroup.style.display = 'none';
+            document.querySelectorAll('.oauth-buttons, .oauth-divider, #oauth-section').forEach((el) => {
+                el.style.display = 'none';
+            });
+            if (twofaGroup) twofaGroup.classList.remove('d-none');
+            if (twofaInput) { twofaInput.required = true; twofaInput.focus(); }
+            if (submitBtn) {
+                const btnText = submitBtn.querySelector('.btn-text');
+                if (btnText) btnText.textContent = 'Verify & Sign In';
+            }
+            const successDiv = document.getElementById('success');
+            if (successDiv) {
+                successDiv.textContent = 'Enter your authenticator code to finish social sign-in.';
+                successDiv.classList.remove('d-none');
+            }
+            loginForm.addEventListener('submit', async function oauthMfaSubmit(e) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                const code = (document.getElementById('twofa_code')?.value || '').trim();
+                if (submitBtn) submitBtn.disabled = true;
+                if (errorDiv) errorDiv.textContent = '';
+                try {
+                    const headers = window.Csrf
+                        ? await window.Csrf.ensureHeaders({ 'Content-Type': 'application/json' })
+                        : { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+                    const res = await fetch('/api/auth/oauth/complete-mfa', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers,
+                        body: JSON.stringify({ two_factor_code: code }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        if (errorDiv) errorDiv.textContent = data.message || 'Invalid code';
+                        if (submitBtn) submitBtn.disabled = false;
+                        return;
+                    }
+                    window.location.href = (data.redirect && String(data.redirect).startsWith('/'))
+                        ? data.redirect
+                        : '/';
+                } catch (_) {
+                    if (errorDiv) errorDiv.textContent = 'Network error. Please try again.';
+                    if (submitBtn) submitBtn.disabled = false;
+                }
+            }, true);
+        }
+
+        const oauthErr = urlParams.get('error');
+        if (oauthErr === 'oauth_requires_password_mfa' && errorDiv) {
+            errorDiv.textContent = 'Two-factor authentication (MFA) is enabled on your account. Complete the authenticator challenge after social sign-in, or sign in with email and password.';
+        } else if (oauthErr === 'oauth_unverified_email' && errorDiv) {
+            errorDiv.textContent = 'Google did not confirm a verified email for this account. Confirm your Google email address, then try again.';
+        } else if (oauthErr === 'oauth_no_public_email' && errorDiv) {
+            errorDiv.textContent = 'No usable email came back from GitHub/Google. Make a primary email visible or verify it in your provider settings, then try again.';
+        } else if (oauthErr === 'oauth_email_account_exists' && errorDiv) {
+            errorDiv.textContent = 'An account with this email already exists. Sign in with your email and password first, then link Google or GitHub from your account settings.';
+        } else if (oauthErr === 'oauth_failed' && errorDiv) {
+            errorDiv.textContent = 'Social sign-in failed or was cancelled. Try again or use email and password.';
+        } else if (oauthErr === 'invalid_verification_token' && errorDiv) {
+            errorDiv.textContent = 'The verification link is invalid or has expired.';
+        } else if (oauthErr === 'verification_failed' && errorDiv) {
+            errorDiv.textContent = 'An error occurred during verification. Please try again.';
+        }
+
+        // Password toggle functionality
+        const passwordToggles = document.querySelectorAll('.password-toggle');
+        passwordToggles.forEach(toggle => {
+            toggle.addEventListener('click', function() {
+                const inputId = this.getAttribute('data-input');
+                const input = document.getElementById(inputId);
+                const icon = this.querySelector('i');
+
+                if (input && icon) {
+                    if (input.type === 'password') {
+                        input.type = 'text';
+                        icon.className = 'fas fa-eye-slash';
+                    } else {
+                        input.type = 'password';
+                        icon.className = 'fas fa-eye';
+                    }
+                }
+            });
+        });
+
+        // OAuth buttons: visibility + URLs come from /api/config/public (oauth-public-ui.js)
+    });
+    </script>
+</body>
+</html> 

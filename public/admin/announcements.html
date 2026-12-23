@@ -1,0 +1,102 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Announcements - 3Z0 Admin</title>
+    <link rel="stylesheet" href="/style.css?v=1.2.3">
+    <link rel="stylesheet" href="/admin/admin.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/admin/admin-reader.css">
+</head>
+<body>
+    <div class="loading-screen" id="loadingScreen"><div class="loading-content"><div class="loading-logo">3Z0 Admin</div><div class="loading-spinner"></div></div></div>
+    <div class="admin-container">
+        <button class="admin-menu-toggle" id="adminMenuToggle"><i class="fas fa-bars"></i></button>
+        <div class="admin-sidebar" id="adminSidebar">
+            <div class="admin-logo"><h2>3Z0 Admin</h2></div>
+            <ul class="admin-nav">
+                <li><a href="/admin/dashboard.html" class="nav-link"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+                <li><a href="/admin/posts.html" class="nav-link"><i class="fas fa-file-alt"></i> Posts</a></li>
+                <li><a href="/admin/users.html" class="nav-link"><i class="fas fa-users"></i> Users</a></li>
+                <li><a href="/admin/comments.html" class="nav-link"><i class="fas fa-comments"></i> Comments</a></li>
+                <li><a href="/admin/wall-comments.html" class="nav-link"><i class="fas fa-comment-dots"></i> Wall Comments</a></li>
+                <li><a href="/admin/contact-requests.html" class="nav-link"><i class="fas fa-envelope"></i> Contact Requests</a></li>
+                <li><a href="/admin/analytics.html" class="nav-link"><i class="fas fa-chart-bar"></i> Analytics</a></li>
+                <li><a href="/admin/user-activity.html" class="nav-link"><i class="fas fa-users"></i> User Activity</a></li>
+                <li><a href="/admin/roles.html" class="nav-link"><i class="fas fa-user-tag"></i> Roles</a></li>
+                <li><a href="/admin/moderation-queue.html" class="nav-link"><i class="fas fa-clipboard-check"></i> Moderation</a></li>
+                <li><a href="/admin/staff-actions.html" class="nav-link"><i class="fas fa-history"></i> Staff Actions</a></li>
+                <li><a href="/admin/punishment-history.html" class="nav-link"><i class="fas fa-gavel"></i> Punishments</a></li>
+                <li><a href="/admin/categories.html" class="nav-link"><i class="fas fa-tags"></i> Categories</a></li>
+                <li><a href="/admin/announcements.html" class="nav-link active"><i class="fas fa-bullhorn"></i> Announcements</a></li>
+                <li><a href="/admin/audit-log.html" class="nav-link"><i class="fas fa-shield-alt"></i> Audit Log</a></li>
+                <li><a href="/admin/settings.html" class="nav-link"><i class="fas fa-cog"></i> Settings</a></li>
+                <li><a href="/admin/contributors.html" class="nav-link"><i class="fas fa-pen-nib"></i> Contributor Codes</a></li>
+                <li><a href="/admin/terminal.html" class="nav-link"><i class="fas fa-terminal"></i> Terminal</a></li>
+            </ul>
+            <div class="admin-sidebar-footer"><a href="/" class="view-site-btn" target="_blank"><i class="fas fa-external-link-alt"></i> View Site</a></div>
+        </div>
+        <div class="admin-main">
+            <div class="admin-header"><h1>Announcements</h1><div class="admin-user"><span id="adminUserName">Admin</span><a href="/" class="btn btn-outline text-none"><i class="fas fa-arrow-left"></i> Back to Site</a><button class="btn btn-outline" type="button" data-action="admin-logout">Logout</button></div></div>
+            <div class="page-content">
+                <div class="page-header">
+                    <h2>Site announcements</h2>
+                    <button type="button" class="btn btn-primary" id="newAnnouncementBtn"><i class="fas fa-plus"></i> New</button>
+                </div>
+                <div id="message" class="message d-none"></div>
+                <div id="announcementsList"></div>
+            </div>
+        </div>
+    </div>
+    <div id="announcementModal" class="modal d-none">
+        <div class="modal-content">
+            <h3 id="announcementModalTitle">New announcement</h3>
+            <p class="text-muted fs-sm m-b-1rem">Announcements appear in a banner on the site. Set start/end to queue or expire them.</p>
+            <form id="announcementForm">
+                <input type="hidden" id="announcementId">
+                <div class="form-group">
+                    <label>Title</label>
+                    <input type="text" id="announcementTitle" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label>Message</label>
+                    <textarea id="announcementMessage" class="form-control" rows="4" required></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Start at (optional)</label>
+                    <input type="datetime-local" id="announcementStartsAt" class="form-control">
+                    <small class="form-help">Leave empty to show immediately.</small>
+                </div>
+                <div class="form-group">
+                    <label>End at (optional)</label>
+                    <input type="datetime-local" id="announcementEndsAt" class="form-control">
+                    <small class="form-help">Or use "Expire after" below to set from now.</small>
+                </div>
+                <div class="form-group">
+                    <label>Expire after (optional)</label>
+                    <select id="announcementExpireAfter" class="form-control">
+                        <option value="">—</option>
+                        <option value="1">1 hour</option>
+                        <option value="24">24 hours</option>
+                        <option value="72">3 days</option>
+                        <option value="168">1 week</option>
+                        <option value="720">30 days</option>
+                    </select>
+                    <small class="form-help">Sets "End at" to now + this duration when saving.</small>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-outline" id="announcementCancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script src="/js/auth.js"></script>
+    <script src="/js/notifications-toast.js"></script>
+    <script src="/admin/admin-common.js"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/admin/admin-actions.js"></script>
+    <script src="/admin/admin-announcements.js"></script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contributor Codes - 3Z0 Admin</title>
+
+    <link rel="stylesheet" href="/style.css?v=1.2.3">
+    <link rel="stylesheet" href="/admin/admin.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/admin/admin-reader.css">
+</head>
+<body>
+    <div class="admin-container">
+        <button class="admin-menu-toggle" id="adminMenuToggle">
+            <i class="fas fa-bars"></i>
+        </button>
+
+
+        <div id="adminSidebarContainer"></div>
+
+        <div class="admin-main">
+            <div class="admin-header">
+                <h1>Contributor Codes</h1>
+                <div class="admin-user">
+                    <span id="adminUserName">Admin</span>
+                    <a href="/" class="btn btn-outline text-none"><i class="fas fa-arrow-left"></i> Back to Site</a><button class="btn btn-outline" type="button" data-action="admin-logout">Logout</button>
+                </div>
+            </div>
+
+            <div class="page-content">
+                <div class="dashboard-card">
+                    <h3>Create New Contributor Code</h3>
+                    <form id="contributorCodeCreateForm" class="settings-form">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="maxUses">Max Uses</label>
+                                <input type="number" id="maxUses" name="max_uses" min="1" value="1">
+                                <small>How many times this code can be redeemed.</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="expiresAt">Expires At (optional)</label>
+                                <input type="datetime-local" id="expiresAt" name="expires_at">
+                                <small>Leave blank for no expiry.</small>
+                            </div>
+                            <div class="form-group full-width">
+                                <label for="codeNote">Note (optional)</label>
+                                <input type="text" id="codeNote" name="note" maxlength="255" placeholder="e.g. Beta invites for March">
+                            </div>
+                        </div>
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-plus"></i> Generate Code
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="dashboard-card">
+                    <h3>Existing Contributor Codes</h3>
+                    <div class="table-responsive">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>Code</th>
+                                    <th>Uses</th>
+                                    <th>Expires</th>
+                                    <th>Created By</th>
+                                    <th>Note</th>
+                                    <th>Redeemed By</th>
+                                    <th>Created At</th>
+                                </tr>
+                            </thead>
+                            <tbody id="contributorCodesTableBody">
+                                <tr>
+                                    <td colspan="7" class="text-center">Loading codes...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/auth.js"></script>
+    <script src="/js/notifications-toast.js"></script>
+    <script src="/admin/admin-common.js"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/admin/admin-actions.js"></script>
+    <script src="/admin/admin-sidebar.js"></script>
+    <script src="/admin/admin-contributors.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Setup — 3Z0 Platform</title>
+    <link rel="stylesheet" href="/style.css?v=1.2.3">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-primary, #0a0a0f);
+            padding: 2rem 1rem;
+        }
+
+        .setup-container { width: 100%; max-width: 520px; }
+
+        .setup-card {
+            background: rgba(255,255,255,0.03);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px;
+            padding: 2.25rem;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+            animation: fadeIn 0.45s ease;
+        }
+
+        .setup-header { text-align: center; margin-bottom: 1.5rem; }
+
+        .setup-icon {
+            width: 64px;
+            height: 64px;
+            border-radius: 16px;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem;
+            font-size: 1.5rem;
+            color: #fff;
+        }
+
+        .setup-header h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-primary, #f1f5f9);
+            margin: 0 0 0.4rem;
+        }
+
+        .setup-header p {
+            color: var(--text-secondary, #94a3b8);
+            font-size: 0.9rem;
+            margin: 0;
+            line-height: 1.45;
+        }
+
+        .setup-status {
+            background: rgba(99,102,241,0.1);
+            border: 1px solid rgba(99,102,241,0.25);
+            color: #c7d2fe;
+            padding: 0.7rem 0.9rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            margin-bottom: 1.25rem;
+            line-height: 1.4;
+        }
+
+        .setup-status.warn {
+            background: rgba(234,179,8,0.1);
+            border-color: rgba(234,179,8,0.3);
+            color: #fde68a;
+        }
+
+        .setup-status.busy {
+            background: rgba(148,163,184,0.1);
+            border-color: rgba(148,163,184,0.25);
+            color: #cbd5e1;
+        }
+
+        .setup-form .form-group { margin-bottom: 1.1rem; }
+
+        .setup-form label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-primary, #f1f5f9);
+            margin-bottom: 0.4rem;
+        }
+
+        .setup-form input {
+            width: 100%;
+            padding: 0.7rem 0.9rem;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            background: rgba(255,255,255,0.04);
+            color: var(--text-primary, #f1f5f9);
+            font-size: 0.95rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            box-sizing: border-box;
+        }
+
+        .setup-form input:focus {
+            outline: none;
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+        }
+
+        .setup-form input::placeholder { color: rgba(255,255,255,0.25); }
+
+        .setup-form input.is-invalid { border-color: rgba(239,68,68,0.55); }
+
+        .form-hint {
+            font-size: 0.78rem;
+            color: var(--text-secondary, #94a3b8);
+            margin-top: 0.3rem;
+            line-height: 1.35;
+        }
+
+        .form-hint.ok { color: #86efac; }
+        .form-hint.bad { color: #fca5a5; }
+
+        .password-strength {
+            height: 3px;
+            border-radius: 2px;
+            background: rgba(255,255,255,0.08);
+            margin-top: 0.5rem;
+            overflow: hidden;
+        }
+
+        .password-strength-bar {
+            height: 100%;
+            border-radius: 2px;
+            width: 0;
+            transition: width 0.3s, background 0.3s;
+        }
+
+        .setup-btn {
+            width: 100%;
+            padding: 0.85rem;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+            margin-top: 0.35rem;
+        }
+
+        .setup-btn:hover { opacity: 0.92; }
+        .setup-btn:active { transform: scale(0.98); }
+        .setup-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .setup-error, .setup-success {
+            padding: 0.7rem 1rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            margin-bottom: 1rem;
+            line-height: 1.4;
+        }
+
+        .setup-error {
+            background: rgba(239,68,68,0.1);
+            border: 1px solid rgba(239,68,68,0.3);
+            color: #fca5a5;
+        }
+
+        .setup-success {
+            background: rgba(34,197,94,0.1);
+            border: 1px solid rgba(34,197,94,0.3);
+            color: #86efac;
+            text-align: center;
+        }
+
+        .divider {
+            border: none;
+            border-top: 1px solid rgba(255,255,255,0.06);
+            margin: 1.35rem 0;
+        }
+
+        .section-label {
+            font-size: 0.72rem;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: rgba(148,163,184,0.9);
+            margin: 0 0 0.85rem;
+            font-weight: 600;
+        }
+
+        .optional-label {
+            font-size: 0.7rem;
+            color: rgba(255,255,255,0.35);
+            font-weight: 400;
+            margin-left: 0.25rem;
+            text-transform: none;
+            letter-spacing: 0;
+        }
+
+        .setup-footer {
+            text-align: center;
+            margin-top: 1.35rem;
+            font-size: 0.8rem;
+            color: var(--text-secondary, #94a3b8);
+            line-height: 1.4;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(14px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="setup-container">
+        <div class="setup-card">
+            <div class="setup-header">
+                <div class="setup-icon" aria-hidden="true">
+                    <i class="fas fa-rocket"></i>
+                </div>
+                <h1>Welcome to 3Z0</h1>
+                <p>Create your admin account to finish installing the platform.</p>
+            </div>
+
+            <div class="setup-status busy" id="setupStatusBanner" role="status">
+                Checking setup status…
+            </div>
+
+            <div class="setup-error d-none" id="setupError" role="alert"></div>
+            <div class="setup-success d-none" id="setupSuccess" role="status"></div>
+
+            <form class="setup-form d-none" id="setupForm" novalidate>
+                <p class="section-label">Admin account</p>
+
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" name="username" placeholder="site_admin" required
+                           minlength="3" maxlength="50" autocomplete="username" autofocus
+                           spellcheck="false" autocapitalize="off">
+                    <div class="form-hint">Lowercase letters, numbers, and underscores (3+ characters).</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" placeholder="you@example.com" required
+                           autocomplete="email">
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" placeholder="••••••••••" required
+                           minlength="8" maxlength="128" autocomplete="new-password">
+                    <div class="password-strength" aria-hidden="true">
+                        <div class="password-strength-bar" id="passwordStrengthBar"></div>
+                    </div>
+                    <div class="form-hint" id="passwordHint">At least 8 characters with upper, lower, and a number.</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="confirmPassword">Confirm password</label>
+                    <input type="password" id="confirmPassword" name="confirmPassword" placeholder="••••••••••" required
+                           minlength="8" maxlength="128" autocomplete="new-password">
+                    <div class="form-hint" id="confirmHint"></div>
+                </div>
+
+                <hr class="divider">
+                <p class="section-label">Site details</p>
+
+                <div class="form-group">
+                    <label for="siteName">Site name</label>
+                    <input type="text" id="siteName" name="siteName" placeholder="3Z0" maxlength="100" value="3Z0">
+                    <div class="form-hint">Shown in the navbar and page titles.</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="siteTagline">Tagline <span class="optional-label">(optional)</span></label>
+                    <input type="text" id="siteTagline" name="siteTagline" placeholder="Modern Blog Platform" maxlength="200">
+                </div>
+
+                <div class="form-group d-none" id="setupSecretGroup">
+                    <hr class="divider">
+                    <p class="section-label">Server secret</p>
+                    <label for="setupSecret">Setup secret</label>
+                    <input type="password" id="setupSecret" name="setupSecret"
+                           placeholder="Paste SETUP_SECRET from .env" autocomplete="off">
+                    <div class="form-hint">From <code>SETUP_SECRET</code> in your <code>.env</code> (printed at the end of <code>npm run setup</code>).</div>
+                </div>
+
+                <button type="submit" class="setup-btn" id="setupBtn">
+                    <i class="fas fa-check"></i> Create admin &amp; launch
+                </button>
+            </form>
+
+            <div class="setup-footer" id="setupFooter">
+                This wizard only runs once, when no admin account exists yet.
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/password-strength-client.js"></script>
+    <script>
+    (function () {
+        const form = document.getElementById('setupForm');
+        const errorEl = document.getElementById('setupError');
+        const successEl = document.getElementById('setupSuccess');
+        const btn = document.getElementById('setupBtn');
+        const banner = document.getElementById('setupStatusBanner');
+        const secretGroup = document.getElementById('setupSecretGroup');
+        const passwordInput = document.getElementById('password');
+        const confirmInput = document.getElementById('confirmPassword');
+        const usernameInput = document.getElementById('username');
+        const emailInput = document.getElementById('email');
+        const strengthBar = document.getElementById('passwordStrengthBar');
+        const passwordHint = document.getElementById('passwordHint');
+        const confirmHint = document.getElementById('confirmHint');
+
+        const widths = ['0%', '25%', '50%', '75%', '100%'];
+        const colors = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#10b981'];
+
+        function showError(msg) {
+            errorEl.textContent = msg;
+            errorEl.classList.remove('d-none');
+            successEl.classList.add('d-none');
+        }
+
+        function clearError() {
+            errorEl.classList.add('d-none');
+            errorEl.textContent = '';
+        }
+
+        function setBanner(text, mode) {
+            banner.textContent = text;
+            banner.classList.remove('warn', 'busy', 'd-none');
+            if (mode) banner.classList.add(mode);
+        }
+
+        function refreshPasswordUi() {
+            const password = passwordInput.value;
+            const username = usernameInput.value.trim().toLowerCase();
+            const email = emailInput.value.trim();
+            const levelInfo = (typeof getPasswordStrengthLevel === 'function')
+                ? getPasswordStrengthLevel(password)
+                : { level: 0, label: '' };
+            const level = Math.max(0, Math.min(4, Number(levelInfo.level) || 0));
+            strengthBar.style.width = widths[level];
+            strengthBar.style.background = colors[level];
+
+            if (!password) {
+                passwordHint.textContent = 'At least 8 characters with upper, lower, and a number.';
+                passwordHint.className = 'form-hint';
+                passwordInput.classList.remove('is-invalid');
+            } else if (typeof validatePasswordStrength === 'function') {
+                const check = validatePasswordStrength(password, { username, email });
+                if (check.ok) {
+                    passwordHint.textContent = (levelInfo.label ? levelInfo.label + ' — ' : '') + 'Looks good.';
+                    passwordHint.className = 'form-hint ok';
+                    passwordInput.classList.remove('is-invalid');
+                } else {
+                    passwordHint.textContent = check.reason || 'Password does not meet requirements.';
+                    passwordHint.className = 'form-hint bad';
+                    passwordInput.classList.add('is-invalid');
+                }
+            }
+
+            if (!confirmInput.value) {
+                confirmHint.textContent = '';
+                confirmHint.className = 'form-hint';
+                confirmInput.classList.remove('is-invalid');
+            } else if (confirmInput.value === password) {
+                confirmHint.textContent = 'Passwords match.';
+                confirmHint.className = 'form-hint ok';
+                confirmInput.classList.remove('is-invalid');
+            } else {
+                confirmHint.textContent = 'Passwords do not match.';
+                confirmHint.className = 'form-hint bad';
+                confirmInput.classList.add('is-invalid');
+            }
+        }
+
+        passwordInput.addEventListener('input', refreshPasswordUi);
+        confirmInput.addEventListener('input', refreshPasswordUi);
+        usernameInput.addEventListener('input', refreshPasswordUi);
+        emailInput.addEventListener('input', refreshPasswordUi);
+
+        async function fetchStatus() {
+            const r = await fetch('/api/setup/status', {
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' },
+            });
+            if (!r.ok) throw new Error('status ' + r.status);
+            return r.json();
+        }
+
+        async function gateWizard() {
+            try {
+                const d = await fetchStatus();
+                if (d.setupComplete) {
+                    window.location.replace('/login');
+                    return;
+                }
+                if (d.setupPendingProbe) {
+                    setBanner(d.hint || 'Server is still starting…', 'busy');
+                    form.classList.add('d-none');
+                    setTimeout(gateWizard, 1200);
+                    return;
+                }
+                if (!d.setupReady) {
+                    setBanner(d.hint || 'Setup is not ready yet. Check your .env and restart the server.', 'warn');
+                    form.classList.add('d-none');
+                    return;
+                }
+                setBanner(d.hint || 'Ready when you are.', null);
+                form.classList.remove('d-none');
+                if (d.setupSecretRequired) {
+                    secretGroup.classList.remove('d-none');
+                    document.getElementById('setupSecret').required = true;
+                } else {
+                    secretGroup.classList.add('d-none');
+                    document.getElementById('setupSecret').required = false;
+                }
+            } catch (_) {
+                setBanner('Could not reach the server. Make sure it is running, then refresh.', 'warn');
+                form.classList.add('d-none');
+                setTimeout(gateWizard, 2000);
+            }
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            clearError();
+
+            const username = form.username.value.trim().toLowerCase();
+            form.username.value = username;
+            const email = form.email.value.trim();
+            const password = form.password.value;
+            const confirmPassword = form.confirmPassword.value;
+            const siteName = form.siteName.value.trim() || '3Z0';
+            const siteTagline = form.siteTagline.value.trim() || '';
+            const setupSecretEl = document.getElementById('setupSecret');
+            const setupSecret = setupSecretEl && !secretGroup.classList.contains('d-none')
+                ? setupSecretEl.value.trim()
+                : '';
+
+            if (username.length < 3) return showError('Username must be at least 3 characters.');
+            if (!/^[a-z0-9_]+$/.test(username)) return showError('Username can only contain lowercase letters, numbers, and underscores.');
+            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showError('Please enter a valid email address.');
+            if (typeof validatePasswordStrength === 'function') {
+                const check = validatePasswordStrength(password, { username, email });
+                if (!check.ok) return showError(check.reason);
+            } else if (password.length < 8) {
+                return showError('Password must be at least 8 characters.');
+            }
+            if (password !== confirmPassword) return showError('Passwords do not match.');
+            if (setupSecretEl && setupSecretEl.required && !setupSecret) {
+                return showError('Setup secret is required. Paste SETUP_SECRET from your .env file.');
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Setting up…';
+
+            try {
+                const payload = { username, email, password, siteName, siteTagline };
+                if (setupSecret) payload.setup_secret = setupSecret;
+
+                const res = await fetch('/api/setup', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: JSON.stringify(payload),
+                });
+
+                let data = {};
+                try { data = await res.json(); } catch (_) { data = {}; }
+
+                if (!res.ok) {
+                    const msg = (data && data.message) || '';
+                    if (res.status === 403 && /already been completed/i.test(msg)) {
+                        window.location.replace('/login');
+                        return;
+                    }
+                    showError(msg || 'Setup failed. Please try again.');
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-check"></i> Create admin &amp; launch';
+                    return;
+                }
+
+                successEl.innerHTML = '<i class="fas fa-check-circle"></i> Setup complete! Redirecting to login…'
+                    + ' <a href="/login" style="color:inherit;text-decoration:underline;">Go now</a>';
+                successEl.classList.remove('d-none');
+                form.classList.add('d-none');
+                banner.classList.add('d-none');
+
+                setTimeout(() => { window.location.href = '/login'; }, 1600);
+            } catch (err) {
+                showError('Connection error. Check that the server is running, then try again.');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check"></i> Create admin &amp; launch';
+            }
+        });
+
+        gateWizard();
+    })();
+    </script>
+</body>
+</html>

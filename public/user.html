@@ -1,0 +1,2022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+
+    <title>My Profile - 3Z0</title>
+    <meta name="description" content="View your public profile and wall on 3Z0.">
+    <meta name="keywords" content="profile, wall, user, 3Z0">
+    <meta name="author" content="3Z0 Team">
+
+
+    <link rel="icon" type="image/png" href="/assets/nobg.png">
+
+    <link rel="stylesheet" href="/style.css?v=1.2.3">
+    <link rel="stylesheet" href="/user-profile.css?v=3">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script>
+    (function () {
+        var parts = window.location.pathname.split('/').filter(Boolean);
+        var userIdx = parts.indexOf('user');
+        var username = userIdx >= 0 && parts[userIdx + 1] ? parts[userIdx + 1] : parts[parts.length - 1];
+        if (!username) return;
+        username = String(username).replace(/\.html$/i, '').toLowerCase();
+        if (!username || username === 'user' || !/^[a-z0-9_]{3,30}$/.test(username)) return;
+        var opts = { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' };
+        var enc = encodeURIComponent(username);
+        window.__profileEarlyFetch = {
+            username: username,
+            profile: fetch('/api/users/' + enc + '/profile', opts),
+            wall: fetch('/api/users/' + enc + '/wall?page=1&limit=10&sort=newest', opts),
+            posts: fetch('/api/users/' + enc + '/posts', opts)
+        };
+    })();
+    </script>
+
+    <style>
+        .profile-loading {
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .profile-loaded {
+            opacity: 1;
+        }
+
+        .error-page {
+            text-align: center;
+            padding: 50px 20px;
+            color: var(--text-color);
+        }
+
+        .error-page h1 {
+            color: var(--accent-color);
+            margin-bottom: 20px;
+        }
+
+        .user-roles {
+            display: flex;
+            gap: 0.5rem;
+            margin: 0.5rem 0;
+            flex-wrap: wrap;
+        }
+
+        .role-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border: 2px solid #6B7280;
+            border-radius: 1rem;
+            font-size: 0.85rem;
+            font-weight: 500;
+            background: var(--light-background);
+            color: var(--text-color);
+        }
+
+        /* Voting and Filtering Styles */
+        .comment-votes {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .vote-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.25rem 0.6rem;
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            background: transparent;
+            color: var(--light-text);
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .vote-btn:hover {
+            border-color: var(--primary-color);
+            background: rgba(37, 99, 235, 0.05);
+        }
+
+        .vote-btn.upvote.active {
+            color: #10b981;
+            border-color: #10b981;
+            background: rgba(16, 185, 129, 0.1);
+        }
+
+        .vote-btn.downvote.active {
+            color: #ef4444;
+            border-color: #ef4444;
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        .wall-message .message-actions {
+            justify-content: space-between;
+        }
+
+        /* Wall sort pills — inline so filters stay styled if user-profile.css is stale-cached */
+        .wall-filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.35rem;
+            margin-bottom: 1rem;
+            padding: 0.35rem;
+            background: var(--background);
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+        }
+
+        .wall-filter-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.4rem 0.75rem;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--text-secondary, #64748b);
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            font-family: inherit;
+            appearance: none;
+            -webkit-appearance: none;
+        }
+
+        .wall-filter-btn:hover {
+            background: var(--card-background);
+            color: var(--text-color);
+        }
+
+        .wall-filter-btn.active {
+            background: var(--primary-color, #2563eb);
+            color: #fff;
+        }
+    </style>
+
+    <script>
+        // Prevent flash by applying theme immediately
+        (function() {
+            const theme = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+</head>
+<body>
+
+    <div id="navbar-container"></div>
+
+
+    <main class="user-profile-container">
+        <div class="profile-page">
+            <header class="profile-header profile-hero">
+                <div class="profile-banner" id="profileBanner">
+                    <div class="banner-overlay"></div>
+                </div>
+
+                <div class="profile-card">
+                    <div class="profile-info profile-loading" id="profileContainer">
+                        <div class="profile-avatar" id="profileAvatar">
+                            <i class="fas fa-user"></i>
+                        </div>
+                        <div class="profile-details">
+                            <div class="profile-title-block">
+                                <h1 id="displayName">User Name</h1>
+                                <div class="user-roles" id="userRoles"></div>
+                            </div>
+                            <p class="username" id="username">@username</p>
+                            <p class="bio" id="userBio">No bio yet</p>
+                            <div class="profile-actions" id="profileActions"></div>
+                        </div>
+                    </div>
+
+                    <div class="profile-stats" role="list">
+                        <div class="stat stat-clickable posts" id="postsStat" title="View posts" role="listitem">
+                            <span class="stat-number" id="postsCount">0</span>
+                            <span class="stat-label">Posts</span>
+                        </div>
+                        <div class="stat stat-clickable" id="followersStat" title="View followers" role="listitem">
+                            <span class="stat-number" id="followersCount">0</span>
+                            <span class="stat-label">Followers</span>
+                        </div>
+                        <div class="stat stat-clickable" id="followingStat" title="View following" role="listitem">
+                            <span class="stat-number" id="followingCount">0</span>
+                            <span class="stat-label">Following</span>
+                        </div>
+                        <div class="stat stat-wall" role="listitem">
+                            <span class="stat-number" id="wallMessagesCount">0</span>
+                            <span class="stat-label">Wall Messages</span>
+                        </div>
+                        <div class="stat member-since" role="listitem">
+                            <span class="stat-number" id="memberSince">—</span>
+                            <span class="stat-label">Joined</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <div class="profile-content">
+                <aside class="profile-sidebar">
+                    <div class="profile-section">
+                        <h3><i class="fas fa-link" aria-hidden="true"></i> Social</h3>
+                        <div class="social-links" id="socialLinks">
+                            <div class="no-links">No social links added</div>
+                        </div>
+                    </div>
+
+                    <div class="profile-section">
+                        <h3><i class="fas fa-newspaper" aria-hidden="true"></i> Recent Posts</h3>
+                        <div class="recent-posts" id="recentPosts">
+                            <div class="no-posts">No posts yet</div>
+                        </div>
+                    </div>
+                </aside>
+
+                <div class="profile-main">
+                    <section class="wall-section" aria-labelledby="wallHeading">
+                        <div class="wall-header">
+                            <div class="wall-header-text">
+                                <h2 id="wallHeading"><i class="fas fa-stream" aria-hidden="true"></i> Wall</h2>
+                                <p>Leave a public message for this user</p>
+                            </div>
+                        </div>
+
+                        <div class="write-message d-none" id="writeMessageSection">
+                            <div class="message-form compose-area" id="wallComposeArea">
+                                <textarea
+                                    id="messageText"
+                                    placeholder="Write a message on this wall…"
+                                    maxlength="500"
+                                    rows="3"
+                                ></textarea>
+                                <div class="message-actions">
+                                    <span class="char-count" id="charCount">0/500</span>
+                                    <button class="btn btn-primary" id="postMessageBtn" type="button">
+                                        <i class="fas fa-paper-plane"></i>
+                                        Post
+                                    </button>
+                                </div>
+                                <div class="compose-locked-overlay d-none" id="wallComposeLockOverlay" aria-hidden="true">
+                                    <i class="fas fa-lock" aria-hidden="true"></i>
+                                    <span>Wall comments are locked.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="write-message-guest d-none" id="writeMessageGuest">
+                            <div class="guest-cta-icon"><i class="fas fa-comment-dots" aria-hidden="true"></i></div>
+                            <p class="guest-cta-text">Log in to leave a message on this wall.</p>
+                            <a href="/login?redirect=" id="guestLoginLink" class="btn btn-primary btn-sm">
+                                <i class="fas fa-sign-in-alt"></i> Log in
+                            </a>
+                        </div>
+
+                        <div class="wall-filters" id="wallFilters">
+                            <button type="button" class="wall-filter-btn active" data-sort="newest" data-action="call" data-target="profileWall" data-method="setWallSort" data-arg-0="newest"><i class="fas fa-clock"></i> Newest</button>
+                            <button type="button" class="wall-filter-btn" data-sort="oldest" data-action="call" data-target="profileWall" data-method="setWallSort" data-arg-0="oldest"><i class="fas fa-history"></i> Oldest</button>
+                            <button type="button" class="wall-filter-btn" data-sort="replies" data-action="call" data-target="profileWall" data-method="setWallSort" data-arg-0="replies"><i class="fas fa-comments"></i> Replies</button>
+                            <button type="button" class="wall-filter-btn" data-sort="top_voted" data-action="call" data-target="profileWall" data-method="setWallSort" data-arg-0="top_voted"><i class="fas fa-star"></i> Top</button>
+                            <button type="button" class="wall-filter-btn" data-sort="most_upvoted" data-action="call" data-target="profileWall" data-method="setWallSort" data-arg-0="most_upvoted"><i class="fas fa-thumbs-up"></i> Upvoted</button>
+                            <button type="button" class="wall-filter-btn" data-sort="most_downvoted" data-action="call" data-target="profileWall" data-method="setWallSort" data-arg-0="most_downvoted"><i class="fas fa-thumbs-down"></i> Downvoted</button>
+                        </div>
+
+                        <div class="wall-messages" id="wallMessages">
+                            <div class="loading">Loading messages…</div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </main>
+
+
+    <div id="footer-container"></div>
+
+
+    <div id="followListModal" class="follow-list-modal" aria-hidden="true">
+        <div class="follow-list-modal-backdrop" id="followListModalBackdrop"></div>
+        <div class="follow-list-modal-content">
+            <div class="follow-list-modal-header">
+                <h3 id="followListModalTitle">Followers</h3>
+                <button type="button" class="follow-list-modal-close" id="followListModalClose" aria-label="Close">&times;</button>
+            </div>
+            <div class="follow-list-modal-body" id="followListModalBody">
+                <div class="follow-list-loading" id="followListLoading"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+                <div class="follow-list-items" id="followListItems"></div>
+                <div class="follow-list-empty d-none" id="followListEmpty">No one here yet.</div>
+                <div class="follow-list-error d-none" id="followListError"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/theme.js"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/js/cookie-consent.js"></script>
+    <script src="/js/delegated-actions.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/layout.js"></script>
+    <script src="/js/mentions.js"></script>
+    <script src="/js/notifications-loader.js?v=1.2.3" defer></script>
+    <script src="/js/notifications-toast.js"></script>
+    <script src="/js/auth-prompt.js"></script>
+    <script src="/js/main.js"></script>
+    <script src="/js/analytics.js" defer></script>
+    <script src="/js/announcements-banner.js" defer></script>
+    <script>
+    // Profile wall management
+    const WALL_MESSAGES_PER_PAGE = 10;
+    const PROFILE_CACHE_TTL_MS = 60 * 1000;
+    const PROFILE_CACHE_PREFIX = 'profilePageCache:v1:';
+    const REPLIES_SHOWN_INITIAL = 5;
+    const REPLIES_SHOWN_INCREMENT = 2;
+    const DELETED_BY_USER_LABEL = 'Deleted by user';
+    const REMOVED_BY_MODERATOR_LABEL = 'Removed by moderator';
+
+    class ProfileWall {
+        constructor() {
+            this.profileUsername = this.getProfileUsername();
+            this.profileUserId = null;
+            this.currentWallPage = 1;
+            this.wallPagination = null;
+            this.currentWallSort = 'newest';
+            this._bindEarlyProfileFetches();
+            this.init();
+        }
+
+        _bindEarlyProfileFetches() {
+            const early = window.__profileEarlyFetch;
+            const normalized = String(this.profileUsername || '').toLowerCase();
+            if (!early || early.username !== normalized) return;
+            this._profileFetch = early.profile;
+            this._wallFetch = early.wall;
+            this._postsFetch = early.posts;
+            delete window.__profileEarlyFetch;
+        }
+
+        _profileRequestOpts() {
+            return { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' };
+        }
+
+        _profileCacheKey(username) {
+            return PROFILE_CACHE_PREFIX + String(username || '').toLowerCase();
+        }
+
+        _readProfileCache(username) {
+            try {
+                const raw = sessionStorage.getItem(this._profileCacheKey(username));
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.user && parsed.expiresAt > Date.now()) return parsed.user;
+            } catch (_) { /* ignore */ }
+            return null;
+        }
+
+        _writeProfileCache(username, user) {
+            try {
+                sessionStorage.setItem(this._profileCacheKey(username), JSON.stringify({
+                    user: user,
+                    expiresAt: Date.now() + PROFILE_CACHE_TTL_MS
+                }));
+            } catch (_) { /* ignore */ }
+        }
+
+        _invalidateProfileCache(username) {
+            try {
+                sessionStorage.removeItem(this._profileCacheKey(username));
+            } catch (_) { /* ignore */ }
+        }
+
+        _fetchProfile(username) {
+            if (this._profileFetch) {
+                const pending = this._profileFetch;
+                this._profileFetch = null;
+                return pending;
+            }
+            return fetch(
+                `/api/users/${encodeURIComponent(username)}/profile`,
+                this._profileRequestOpts()
+            );
+        }
+
+        _fetchWall(username, page, sort) {
+            if (page === 1 && sort === 'newest' && this._wallFetch) {
+                const pending = this._wallFetch;
+                this._wallFetch = null;
+                return pending;
+            }
+            const url = `/api/users/${encodeURIComponent(username)}/wall?page=${page}&limit=${WALL_MESSAGES_PER_PAGE}&sort=${sort}`;
+            return fetch(url, this._profileRequestOpts());
+        }
+
+        _fetchPosts(username) {
+            if (this._postsFetch) {
+                const pending = this._postsFetch;
+                this._postsFetch = null;
+                return pending;
+            }
+            return fetch(
+                `/api/users/${encodeURIComponent(username)}/posts`,
+                this._profileRequestOpts()
+            );
+        }
+
+        getProfileUsername() {
+            // Extract username from URL: /user/username or /user/username/
+            const pathParts = window.location.pathname.split('/').filter(Boolean);
+            const username = pathParts[pathParts.length - 1] || 'user';
+
+            // Remove .html extension if present
+            return username.replace('.html', '');
+        }
+
+        isWallMessageDeleted(message) {
+            if (!message) return false;
+            if (message.deleted_by_moderator || message.deleted_by_moderator_at) return true;
+            if (message.deleted_by_user || message.deleted_by_user_at) return true;
+            return message.id != null && !String(message.content ?? '').trim();
+        }
+
+        getWallDeletionLabel(message) {
+            if (message && message.deletion_label) return String(message.deletion_label);
+            if (message && (message.deleted_by_moderator || message.deleted_by_moderator_at)) return REMOVED_BY_MODERATOR_LABEL;
+            return DELETED_BY_USER_LABEL;
+        }
+
+        canModerateWall() {
+            const currentUser = window.authManager && window.authManager.getCurrentUser();
+            if (!currentUser) return false;
+            if (currentUser.is_admin) return true;
+            return this.profileUserId != null && Number(currentUser.id) === Number(this.profileUserId);
+        }
+
+        wallModerationTag(message) {
+            if (!message || !message.is_hidden || !this.isCurrentUserAuthor(message.author_id)) return '';
+            return ' <span class="text-italic-muted">(hidden for moderation)</span>';
+        }
+
+        wallActionToast(data, fallbackSuccess) {
+            const msg = (data && data.message) || fallbackSuccess;
+            if (data && data.isHidden) {
+                if (window.toast) window.toast.warning(msg);
+            } else if (window.toast) {
+                window.toast.success(msg);
+            }
+        }
+
+        wallBodyHtml(message, messageId) {
+            if (this.isWallMessageDeleted(message)) {
+                const label = this.escapeHtml(this.getWallDeletionLabel(message));
+                return `<div class="message-text comment-deleted-by-user" id="wall-text-${messageId}"><span class="comment-deleted-label">${label}</span></div>`;
+            }
+            const edited = message.updated_at && message.updated_at !== message.created_at
+                ? ' <span class="text-italic-muted">(edited)</span>' : '';
+            const body = window.mentionSystem
+                ? window.mentionSystem.processMentions(this.escapeHtml(message.content))
+                : this.escapeHtml(message.content);
+            return `<div class="message-text" id="wall-text-${messageId}">${body}${edited}${this.wallModerationTag(message)}</div>`;
+        }
+
+        wallActionButtons(message, messageId) {
+            if (this.isWallMessageDeleted(message)) return '';
+            const isAuthor = this.isCurrentUserAuthor(message.author_id);
+            const canModerate = this.canModerateWall();
+            if (!isAuthor && !canModerate) return '';
+            const editBtn = isAuthor
+                ? `<button type="button" class="edit-comment-btn" data-action="call" data-target="profileWall" data-method="startEditWall" data-arg-0="${messageId}" aria-label="Edit message" class="edit-icon-btn"><i class="fas fa-pencil-alt"></i></button>`
+                : '';
+            const deleteBtn = (isAuthor || canModerate)
+                ? `<button type="button" class="delete-comment-btn" data-action="call" data-target="profileWall" data-method="deleteWallMessage" data-arg-0="${messageId}" data-arg-1="${isAuthor ? 'true' : 'false'}" aria-label="Delete message" class="edit-icon-btn"><i class="fas fa-trash"></i></button>`
+                : '';
+            return `<div class="wall-action-btns">${editBtn}${deleteBtn}</div>`;
+        }
+
+        wallInteractionBlock(message, messageId, isReply) {
+            if (this.isWallMessageDeleted(message)) return '';
+            const voteHtml = `
+                <div class="comment-votes">
+                    <button type="button" class="vote-btn upvote ${message.user_vote === 'up' ? 'active' : ''}" data-action="call" data-target="profileWall" data-method="voteWallMessage" data-arg-0="${messageId}" data-arg-1="up" aria-label="Upvote">
+                        <i class="fas fa-arrow-up"></i>
+                        <span class="vote-count" id="wall-upvotes-${messageId}">${Number(message.upvotes) || 0}</span>
+                    </button>
+                    <button type="button" class="vote-btn downvote ${message.user_vote === 'down' ? 'active' : ''}" data-action="call" data-target="profileWall" data-method="voteWallMessage" data-arg-0="${messageId}" data-arg-1="down" aria-label="Downvote">
+                        <i class="fas fa-arrow-down"></i>
+                        <span class="vote-count" id="wall-downvotes-${messageId}">${Number(message.downvotes) || 0}</span>
+                    </button>
+                </div>`;
+            if (isReply) return voteHtml;
+            if (this.profileWallLocked) return voteHtml;
+            return `
+                <button type="button" class="btn btn-sm btn-outline reply-btn" data-action="call" data-target="profileWall" data-method="showReplyForm" data-arg-0="${messageId}">
+                    <i class="fas fa-reply"></i> Reply
+                </button>
+                ${voteHtml}`;
+        }
+
+        async deleteWallMessage(messageId, isOwnDelete) {
+            const isOwn = isOwnDelete === true || isOwnDelete === 'true';
+            const confirmMsg = isOwn
+                ? 'Delete this message? It will show as deleted by you.'
+                : 'Remove this message for everyone? It will show as removed by a moderator.';
+            const confirmed = await window.toast.confirm(confirmMsg, {
+                title: isOwn ? 'Delete message' : 'Remove message',
+                confirmText: isOwn ? 'Delete' : 'Remove',
+                cancelText: 'Cancel'
+            });
+            if (!confirmed) return;
+            try {
+                const response = await fetch(`/api/users/${this.profileUsername}/wall/${messageId}`, {
+                    method: 'DELETE',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin'
+                });
+                if (response.ok) {
+                    if (window.toast) window.toast.success('Message removed');
+                    await this.loadWallMessages(this.currentWallPage);
+                } else {
+                    const err = await response.json().catch(() => ({}));
+                    if (window.toast && err.message) window.toast.error(err.message);
+                    await window.authPrompt.handleRestrictedApiError(response, err, 'You need an account to delete your messages.');
+                }
+            } catch (err) {
+                console.error('Delete wall message failed:', err);
+                if (window.toast) {
+                    window.toast.error('Could not reach the server. If it restarted, refresh the page and try again.');
+                }
+            }
+        }
+
+        async init() {
+            this.setupEventListeners();
+            try {
+                await this.loadProfile();
+            } catch (error) {
+                console.error('Error initializing ProfileWall:', error);
+                this.showErrorPage('Error', 'Failed to initialize profile.');
+            }
+        }
+
+        async _hydrateWall(username, page, sort, responsePromise) {
+            const container = document.getElementById('wallMessages');
+            if (!container) return;
+            try {
+                const response = responsePromise
+                    ? await responsePromise
+                    : await this._fetchWall(username, page, sort);
+                if (response.ok) {
+                    const data = await response.json();
+                    this.currentWallPage = page;
+                    this.wallPagination = data.pagination || null;
+                    this.renderWallMessages(data.messages || [], data.pagination);
+                } else {
+                    container.innerHTML = '<p class="no-messages">Failed to load wall messages.</p>';
+                }
+            } catch (error) {
+                console.error('Error loading wall messages:', error);
+                container.innerHTML = '<p class="no-messages">Error loading wall messages.</p>';
+            }
+        }
+
+        _hydrateWallFromResponse(wallPromise, page) {
+            return this._hydrateWall(this.profileUsername, page, this.currentWallSort, wallPromise);
+        }
+
+        async _hydratePosts(username, responsePromise) {
+            try {
+                const response = responsePromise
+                    ? await responsePromise
+                    : await this._fetchPosts(username);
+                if (response.ok) {
+                    const data = await response.json();
+                    this.renderRecentPosts(data.posts);
+                } else {
+                    const recentPostsEl = document.getElementById('recentPosts');
+                    if (recentPostsEl) {
+                        recentPostsEl.innerHTML = '<div class="no-posts">Failed to load posts</div>';
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading recent posts:', error);
+                const recentPostsEl = document.getElementById('recentPosts');
+                if (recentPostsEl) {
+                    recentPostsEl.innerHTML = '<div class="no-posts">Error loading posts</div>';
+                }
+            }
+        }
+
+        _hydratePostsFromResponse(postsPromise) {
+            return this._hydratePosts(this.profileUsername, postsPromise);
+        }
+
+        async loadProfile() {
+            try {
+                const username = this.profileUsername;
+
+                if (!username || username === 'user') {
+                    this.showErrorPage('Invalid User', 'Please provide a valid username in the URL.');
+                    return;
+                }
+
+                const cachedUser = this._readProfileCache(username);
+                if (cachedUser) {
+                    this.populateProfile(cachedUser);
+                }
+
+                const wallPromise = this._fetchWall(username, 1, this.currentWallSort);
+                const postsPromise = this._fetchPosts(username);
+                let wallHydrated = false;
+                let postsHydrated = false;
+                const startSecondaryContent = (user) => {
+                    if (!user || user.is_banned || user.is_deactivated) return;
+                    if (!wallHydrated) {
+                        wallHydrated = true;
+                        void this._hydrateWallFromResponse(wallPromise, 1);
+                    }
+                    if (!postsHydrated) {
+                        postsHydrated = true;
+                        void this._hydratePostsFromResponse(postsPromise);
+                    }
+                };
+                if (cachedUser) startSecondaryContent(cachedUser);
+
+                const response = await this._fetchProfile(username);
+
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.user && data.user.username) {
+                        this.profileUsername = data.user.username;
+                    }
+                    this._writeProfileCache(this.profileUsername, data.user);
+                    this.populateProfile(data.user);
+                    startSecondaryContent(data.user);
+                } else if (response.status === 403) {
+                    // User is banned, temporarily banned, or deactivated
+                    const errorData = await response.json();
+                    let title = '';
+                    let message = '';
+
+                    if (errorData.reason === 'banned') {
+                        title = 'User is Banned';
+                        message = 'This user has been banned and their profile is no longer accessible.';
+                    } else if (errorData.reason === 'temporarily_banned') {
+                        title = 'User is Temporarily Banned';
+                        message = 'This user is temporarily banned and their profile is not accessible.';
+                    } else if (errorData.reason === 'deactivated') {
+                        title = 'Account Deactivated';
+                        message = 'This account has been deactivated.';
+                    } else {
+                        title = 'Profile Unavailable';
+                        message = errorData.message || 'This user\'s profile is not accessible.';
+                    }
+
+                    this.showErrorPage(title, message);
+                } else {
+                    console.error('Failed to load profile');
+                    this.showErrorPage('User not found', 'This user does not exist.');
+                }
+            } catch (error) {
+                console.error('Error loading profile:', error);
+                this.showErrorPage('Error', 'Failed to load profile.');
+            }
+        }
+
+        showErrorPage(title, message, isAccountIssue = false) {
+            const main = document.querySelector('.user-profile-container');
+            const profileHeader = document.querySelector('.profile-header');
+            const profileContent = document.querySelector('.profile-content');
+
+            // Hide all profile elements
+            if (profileHeader) {
+                profileHeader.classList.add('d-none');
+            }
+            if (profileContent) {
+                profileContent.classList.add('d-none');
+            }
+
+            const icon = isAccountIssue ? 'fas fa-user-slash' : 'fas fa-exclamation-triangle';
+            const iconColor = isAccountIssue ? 'var(--danger-color)' : 'var(--accent-color)';
+
+            // Escape server-supplied title/message so a crafted ban reason
+            // (or any future error payload) can't inject HTML into the page.
+            // icon/iconColor are hardcoded literals above, so they don't need
+            // escaping — but title/message may come from errorData.message.
+            if (main) {
+                const safeTitle = this.escapeHtml(String(title || ''));
+                const safeMessage = this.escapeHtml(String(message || ''));
+                const errHtml = `
+                    <div class="m-t-100-auto w-100-max-600 text-center p-40 card-background br-12 shadow-sm b-1-white-05">
+                        <div class="fs-3-5rem m-b-24" data-color="${iconColor}">
+                            <i class="${icon}"></i>
+                        </div>
+                        <h1 class="fs-2-2rem m-b-16 text-color fw-700">${safeTitle}</h1>
+                        <p class="fs-1-1rem m-b-32 text-muted lh-1-6">${safeMessage}</p>
+                        <div class="d-flex gap-16 jc-center">
+                            <a href="/" class="btn btn-primary p-10-24">Go to Home</a>
+                            <a href="/contact" class="btn btn-outline p-10-24">Contact Support</a>
+                        </div>
+                    </div>
+                `;
+                if (window.assignHtmlPartial) window.assignHtmlPartial(main, errHtml);
+                else main.innerHTML = errHtml;
+            }
+        }
+
+        populateProfile(user) {
+            this.profileUserId = user.id;
+            this.profileWallLocked = !!user.wall_locked;
+            // Update page title
+            document.title = `${user.display_name || user.username} - 3Z0`;
+
+            // Update profile info
+            const displayNameEl = document.getElementById('displayName');
+            const usernameEl = document.getElementById('username');
+            const userBioEl = document.getElementById('userBio');
+            const userRolesEl = document.getElementById('userRoles');
+
+            if (displayNameEl) displayNameEl.textContent = user.display_name || user.username;
+            if (usernameEl) usernameEl.textContent = `@${user.username}`;
+            if (userBioEl) userBioEl.textContent = user.bio || 'No bio yet.';
+
+            // Update roles and status
+            if (userRolesEl) {
+                let rolesHtml = '';
+                if (user.roles && user.roles.length > 0) {
+                    rolesHtml += user.roles.map(role => {
+                        const color = this.safeColor(role.color);
+                        return `<span class="role-badge" data-border-color="${color}" data-color="${color}">${this.escapeHtml(role.name || '')}</span>`;
+                    }).join('');
+                }
+
+                // Add account status badge if not normal
+                if (user.is_banned) {
+                    rolesHtml += `<span class="role-badge role-badge-banned"><i class="fas fa-gavel"></i> Banned</span>`;
+                } else if (user.is_deactivated) {
+                    rolesHtml += `<span class="role-badge role-badge-deactivated"><i class="fas fa-user-clock"></i> Deactivated</span>`;
+                }
+
+                if (window.assignHtmlPartial) window.assignHtmlPartial(userRolesEl, rolesHtml);
+                else userRolesEl.innerHTML = rolesHtml;
+            }
+
+            // Handle banned / deactivated generic banner
+            const writeSection = document.getElementById('writeMessageSection');
+            const guestSection = document.getElementById('writeMessageGuest');
+            const wallMessages = document.getElementById('wallMessages');
+
+            this.isProfileDisabled = user.is_banned || user.is_deactivated;
+
+            // Check if profile is suspended or disabled
+            if (this.isProfileDisabled) {
+                const title = user.is_banned ? 'Account Suspended' : 'Account Deactivated';
+                const message = user.is_banned 
+                    ? 'This account has been suspended due to violations of our Community Guidelines or Terms of Service.'
+                    : 'This account has been temporarily deactivated by the user and is not currently accepting messages.';
+
+                const bannerHtml = `
+                    <div class="disabled-profile-banner m-t-16 p-40 card-background b-1-white-05 br-12 text-center shadow-sm">
+                        <div class="fs-3rem m-b-16" data-color="${user.is_banned ? 'var(--danger-color)' : 'var(--light-text)'}">
+                            <i class="fas fa-${user.is_banned ? 'user-slash' : 'user-clock'}"></i>
+                        </div>
+                        <h2 class="m-b-12 text-color fw-600">${title}</h2>
+                        <p class="text-muted w-100-max-450 m-0-auto-24 lh-1-5">${message}</p>
+                        ${user.is_banned ? `<a href="/guidelines" class="btn btn-sm btn-outline">Read Guidelines</a>` : ''}
+                    </div>
+                `;
+
+                // Hide interactive sections
+                if (writeSection) writeSection.classList.add('d-none');
+                if (guestSection) guestSection.classList.add('d-none');
+                if (wallMessages) {
+                    if (window.assignHtmlPartial) window.assignHtmlPartial(wallMessages, bannerHtml);
+                    else wallMessages.innerHTML = bannerHtml;
+                }
+
+                // Keep minimal stats but maybe fade them
+                const profileStats = document.querySelector('.profile-stats');
+                if (profileStats) profileStats.classList.add('o-05');
+            }
+
+            // Update stats
+            const postsCountEl = document.getElementById('postsCount');
+            const followersCountEl = document.getElementById('followersCount');
+            const followingCountEl = document.getElementById('followingCount');
+            const wallMessagesCountEl = document.getElementById('wallMessagesCount');
+            const memberSinceEl = document.getElementById('memberSince');
+
+            if (postsCountEl) postsCountEl.textContent = user.posts_count || 0;
+            if (followersCountEl) followersCountEl.textContent = user.followers_count != null ? user.followers_count : 0;
+            if (followingCountEl) followingCountEl.textContent = user.following_count != null ? user.following_count : 0;
+            if (wallMessagesCountEl) wallMessagesCountEl.textContent = user.wall_messages_count || 0;
+            if (memberSinceEl) {
+                const joined = new Date(user.created_at);
+                memberSinceEl.textContent = Number.isNaN(joined.getTime())
+                    ? '—'
+                    : joined.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+            }
+
+            this.hide_followers = !!(user.hide_followers);
+            this.hide_following = !!(user.hide_following);
+            const postsStat = document.getElementById('postsStat');
+            const followersStat = document.getElementById('followersStat');
+            const followingStat = document.getElementById('followingStat');
+            if (postsStat) {
+                postsStat.classList.add('stat-clickable');
+                postsStat.title = 'View posts';
+            }
+            if (followersStat) {
+                followersStat.classList.toggle('stat-clickable', !this.hide_followers);
+                followersStat.classList.toggle('stat-hidden', this.hide_followers);
+                followersStat.title = this.hide_followers ? 'Followers list is hidden' : 'View followers';
+            }
+            if (followingStat) {
+                followingStat.classList.toggle('stat-clickable', !this.hide_following);
+                followingStat.classList.toggle('stat-hidden', this.hide_following);
+                followingStat.title = this.hide_following ? 'Following list is hidden' : 'View following';
+            }
+            this.setupFollowListModal();
+
+            // Update images
+            this.updateProfileImage('profileAvatar', user.profile_picture);
+            this.updateBannerImage('profileBanner', user.banner_image);
+
+            // Update social links
+            this.populateSocialLinks(user.social_links);
+
+            // Profile actions (Follow, Copy link) and write-message visibility
+            this.populateProfileActions();
+
+            // Show the profile content
+            const profileContainer = document.getElementById('profileContainer');
+            if (profileContainer) {
+                profileContainer.classList.remove('profile-loading');
+                profileContainer.classList.add('profile-loaded');
+            }
+        }
+
+        setupFollowListModal() {
+            const modal = document.getElementById('followListModal');
+            const backdrop = document.getElementById('followListModalBackdrop');
+            const closeBtn = document.getElementById('followListModalClose');
+            const postsStat = document.getElementById('postsStat');
+            const followersStat = document.getElementById('followersStat');
+            const followingStat = document.getElementById('followingStat');
+            if (!modal || !followersStat || !followingStat) return;
+
+            // Remember the element that opened the modal so we can restore focus on close
+            let lastTrigger = null;
+
+            // When modal is hidden, keep close button out of the tab order
+            if (closeBtn) {
+                closeBtn.setAttribute('tabindex', '-1');
+            }
+
+            const openModal = (type, triggerEl) => {
+                if ((type === 'followers' && this.hide_followers) || (type === 'following' && this.hide_following)) return;
+                lastTrigger = triggerEl || document.activeElement;
+                this.openFollowListModal(type);
+                if (closeBtn) {
+                    // Make close button focusable while modal is shown
+                    closeBtn.setAttribute('tabindex', '0');
+                    // Move focus into the modal so it is not hidden from assistive tech
+                    closeBtn.focus();
+                }
+            };
+
+            followersStat.onclick = () => openModal('followers', followersStat);
+            followingStat.onclick = () => openModal('following', followingStat);
+            if (postsStat) {
+                postsStat.onclick = () => openModal('posts', postsStat);
+            }
+
+            const closeModal = () => {
+                // Restore focus to the trigger (or body) before hiding the modal
+                if (lastTrigger && typeof lastTrigger.focus === 'function') {
+                    lastTrigger.focus();
+                } else {
+                    document.body.focus();
+                }
+                if (closeBtn) {
+                    // Remove close button from tab order while modal is hidden
+                    closeBtn.setAttribute('tabindex', '-1');
+                }
+                modal.setAttribute('aria-hidden', 'true');
+                modal.classList.remove('follow-list-modal-visible');
+            };
+            if (backdrop) backdrop.onclick = closeModal;
+            if (closeBtn) closeBtn.onclick = closeModal;
+        }
+
+        async openFollowListModal(type) {
+            const modal = document.getElementById('followListModal');
+            const titleEl = document.getElementById('followListModalTitle');
+            const bodyEl = document.getElementById('followListModalBody');
+            const loadingEl = document.getElementById('followListLoading');
+            const itemsEl = document.getElementById('followListItems');
+            const emptyEl = document.getElementById('followListEmpty');
+            const errorEl = document.getElementById('followListError');
+            if (!modal || !titleEl) return;
+            if (type === 'followers') {
+                titleEl.textContent = 'Followers';
+            } else if (type === 'following') {
+                titleEl.textContent = 'Following';
+            } else if (type === 'posts') {
+                titleEl.textContent = 'Posts';
+            } else {
+                titleEl.textContent = '';
+            }
+            itemsEl.innerHTML = '';
+            emptyEl.classList.add('d-none');
+            errorEl.classList.add('d-none');
+            loadingEl.classList.remove('d-none');
+            loadingEl.classList.add('d-block');
+            modal.setAttribute('aria-hidden', 'false');
+            modal.classList.add('follow-list-modal-visible');
+            const url = type === 'posts'
+                ? `/api/users/${this.profileUsername}/posts`
+                : `/api/follows/${this.profileUsername}/${type}?limit=25`;
+            const headers = { 'X-Requested-With': 'XMLHttpRequest' };
+            try {
+                const res = await fetch(url, { headers });
+                const data = await res.json().catch(() => ({}));
+                loadingEl.classList.remove('d-block');
+                loadingEl.classList.add('d-none');
+                if (!res.ok) {
+                    if (data.hidden) {
+                        errorEl.textContent = data.message || 'This list is hidden.';
+                    } else {
+                        errorEl.textContent = 'Failed to load.';
+                    }
+                    errorEl.classList.remove('d-none');
+                    errorEl.classList.add('d-block');
+                    return;
+                }
+                if (type === 'posts') {
+                    const posts = data.posts || [];
+                    if (posts.length === 0) {
+                        emptyEl.classList.remove('d-none');
+                        emptyEl.classList.add('d-block');
+                        return;
+                    }
+                    itemsEl.innerHTML = posts.map(post => `
+                        <a href="/blogs/${encodeURIComponent(post.slug || '')}" class="follow-list-item">
+                            <div class="follow-list-info">
+                                <span class="follow-list-name">${this.escapeHtml(post.title)}</span>
+                                <span class="follow-list-username">${this.escapeHtml(new Date(post.created_at).toLocaleDateString())}</span>
+                            </div>
+                        </a>
+                    `).join('');
+                    return;
+                }
+
+                const list = type === 'followers' ? (data.followers || []) : (data.following || []);
+                if (list.length === 0) {
+                    emptyEl.classList.remove('d-none');
+                    emptyEl.classList.add('d-block');
+                    return;
+                }
+                itemsEl.innerHTML = list.map(u => {
+                    const safeAvatar = this.safeImageUrl(u.profile_picture && !u.profile_picture.startsWith('/') && !/^https?:/i.test(u.profile_picture) ? '/' + u.profile_picture : u.profile_picture);
+                    return `
+                    <a href="/user/${encodeURIComponent(u.username || '')}" class="follow-list-item">
+                        <div class="follow-list-avatar">
+                            ${safeAvatar ? `<img src="${this.escapeHtml(safeAvatar)}" alt="">` : '<i class="fas fa-user"></i>'}
+                        </div>
+                        <div class="follow-list-info">
+                            <span class="follow-list-name">${this.escapeHtml(u.display_name || u.username)}</span>
+                            <span class="follow-list-username">@${this.escapeHtml(u.username)}</span>
+                        </div>
+                    </a>
+                `;
+                }).join('');
+            } catch (e) {
+                loadingEl.classList.remove('d-block');
+                loadingEl.classList.add('d-none');
+                errorEl.textContent = 'Failed to load.';
+                errorEl.classList.remove('d-none');
+                errorEl.classList.add('d-block');
+            }
+        }
+
+        _updateWallComposeLockUI(isLoggedIn) {
+            const writeSection = document.getElementById('writeMessageSection');
+            const guestSection = document.getElementById('writeMessageGuest');
+            const composeArea = document.getElementById('wallComposeArea');
+            const overlay = document.getElementById('wallComposeLockOverlay');
+            const messageText = document.getElementById('messageText');
+            const postMessageBtn = document.getElementById('postMessageBtn');
+
+            const setLocked = (locked) => {
+                if (composeArea) composeArea.classList.toggle('is-locked', locked);
+                if (overlay) {
+                    overlay.classList.toggle('d-none', !locked);
+                    overlay.classList.toggle('d-flex', locked);
+                    overlay.setAttribute('aria-hidden', locked ? 'false' : 'true');
+                }
+                if (messageText) {
+                    messageText.disabled = locked;
+                    messageText.readOnly = locked;
+                    messageText.tabIndex = locked ? -1 : 0;
+                    messageText.placeholder = locked
+                        ? 'Wall comments are locked.'
+                        : 'Write a message on this wall...';
+                    if (locked) messageText.blur();
+                }
+                if (postMessageBtn) postMessageBtn.disabled = locked;
+            };
+
+            if (this.isProfileDisabled) {
+                if (writeSection) writeSection.classList.add('d-none');
+                if (guestSection) guestSection.classList.add('d-none');
+                setLocked(false);
+                return;
+            }
+
+            if (this.profileWallLocked) {
+                if (guestSection) guestSection.classList.add('d-none');
+                if (writeSection) {
+                    writeSection.classList.remove('d-none');
+                    writeSection.classList.add('d-block');
+                }
+                setLocked(true);
+                return;
+            }
+
+            setLocked(false);
+            if (isLoggedIn) {
+                if (writeSection) {
+                    writeSection.classList.remove('d-none');
+                    writeSection.classList.add('d-block');
+                }
+                if (guestSection) guestSection.classList.add('d-none');
+            } else {
+                if (writeSection) writeSection.classList.add('d-none');
+                if (guestSection) {
+                    guestSection.classList.remove('d-none');
+                    guestSection.classList.add('d-block');
+                }
+            }
+        }
+
+        async populateProfileActions() {
+            const actionsEl = document.getElementById('profileActions');
+            const guestLoginLink = document.getElementById('guestLoginLink');
+            if (!actionsEl) return;
+
+            const isLoggedIn = window.authManager && window.authManager.isAuthenticated();
+            const currentUser = window.authManager && window.authManager.getCurrentUser();
+            const isOwnProfile = currentUser && currentUser.username === this.profileUsername;
+
+            if (guestLoginLink) {
+                guestLoginLink.href = '/login?redirect=' + encodeURIComponent(window.location.pathname);
+            }
+
+            this._updateWallComposeLockUI(isLoggedIn);
+
+            let html = '';
+            if (isOwnProfile) {
+                html = `<a href="/account" class="btn btn-outline btn-sm profile-action-btn"><i class="fas fa-cog"></i> Account settings</a>`;
+                html += `<button type="button" class="btn btn-outline btn-sm profile-action-btn" id="toggleWallLockBtn"><i class="fas fa-${this.profileWallLocked ? 'unlock' : 'lock'}"></i> ${this.profileWallLocked ? 'Unlock Wall' : 'Lock Wall'}</button>`;
+            } else if (currentUser && currentUser.is_admin) {
+                html = `<button type="button" class="btn btn-outline btn-sm profile-action-btn" id="toggleWallLockBtn"><i class="fas fa-${this.profileWallLocked ? 'unlock' : 'lock'}"></i> ${this.profileWallLocked ? 'Unlock Wall (Admin)' : 'Lock Wall (Admin)'}</button>`;
+            }
+
+            const needFollow = isLoggedIn && !isOwnProfile && !this.isProfileDisabled;
+            const needIgnore = needFollow;
+            let followStatus = null;
+            let ignoreStatus = null;
+            if (needFollow || needIgnore) {
+                const [followResult, ignoreResult] = await Promise.all([
+                    needFollow ? this.fetchFollowStatus() : Promise.resolve(null),
+                    needIgnore ? this.fetchIgnoreStatus() : Promise.resolve(null)
+                ]);
+                followStatus = followResult;
+                ignoreStatus = ignoreResult;
+            }
+
+            if (currentUser && currentUser.is_admin && !isOwnProfile && needFollow) {
+                this.isFollowing = followStatus ? followStatus.isFollowing : false;
+                html += `<button type="button" class="btn ${this.isFollowing ? 'btn-outline' : 'btn-primary'} btn-sm profile-action-btn" id="followBtn">
+                    <i class="fas fa-${this.isFollowing ? 'user-check' : 'user-plus'}"></i> ${this.isFollowing ? 'Following' : 'Follow'}
+                </button>`;
+            } else if (needFollow) {
+                this.isFollowing = followStatus ? followStatus.isFollowing : false;
+                html += `<button type="button" class="btn ${this.isFollowing ? 'btn-outline' : 'btn-primary'} btn-sm profile-action-btn" id="followBtn">
+                    <i class="fas fa-${this.isFollowing ? 'user-check' : 'user-plus'}"></i> ${this.isFollowing ? 'Following' : 'Follow'}
+                </button>`;
+            }
+            if (needIgnore) {
+                this.isIgnored = ignoreStatus ? ignoreStatus.isIgnored : false;
+                html += `<button type="button" class="btn btn-outline btn-sm profile-action-btn" id="ignoreBtn" title="${this.isIgnored ? 'Stop ignoring this user' : 'Ignore this user (hide their content and block interactions)'}">
+                    <i class="fas fa-${this.isIgnored ? 'user-check' : 'user-slash'}"></i> ${this.isIgnored ? 'Unignore' : 'Ignore'}
+                </button>`;
+            }
+            html += `<button type="button" class="btn btn-outline btn-sm profile-action-btn" id="copyProfileLinkBtn" title="Copy profile link"><i class="fas fa-link"></i> Copy link</button>`;
+            if (window.assignHtmlPartial) window.assignHtmlPartial(actionsEl, html);
+            else actionsEl.innerHTML = html;
+
+            const profileUrl = `${window.location.origin}/user/${encodeURIComponent(this.profileUsername)}`;
+            const copyBtn = document.getElementById('copyProfileLinkBtn');
+            if (copyBtn) {
+                copyBtn.addEventListener('click', () => this.copyProfileLink(profileUrl, copyBtn));
+            }
+            const followBtn = document.getElementById('followBtn');
+            if (followBtn) {
+                followBtn.addEventListener('click', () => this.toggleFollow(followBtn));
+            }
+            const ignoreBtn = document.getElementById('ignoreBtn');
+            if (ignoreBtn) {
+                ignoreBtn.addEventListener('click', () => this.toggleIgnore(ignoreBtn));
+            }
+            const toggleWallLockBtn = document.getElementById('toggleWallLockBtn');
+            if (toggleWallLockBtn) {
+                toggleWallLockBtn.addEventListener('click', () => this.toggleWallLock());
+            }
+        }
+
+        async fetchFollowStatus() {
+            try {
+                const res = await fetch(`/api/follows/${this.profileUsername}/status`, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin'
+                });
+                return res.ok ? await res.json() : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        copyProfileLink(url, btn) {
+            const link = url || `${window.location.origin}/user/${encodeURIComponent(this.profileUsername || '')}`;
+            if (!link || link.endsWith('/user/')) {
+                if (window.toast) window.toast.error('Could not copy profile link.');
+                return;
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(link).then(() => {
+                    btn.innerHTML = '<i class="fas fa-check"></i> Copied!';
+                    setTimeout(() => {
+                        btn.innerHTML = '<i class="fas fa-link"></i> Copy link';
+                    }, 2000);
+                }).catch(() => this.fallbackCopyProfileLink(link, btn));
+            } else {
+                this.fallbackCopyProfileLink(link, btn);
+            }
+        }
+
+        fallbackCopyProfileLink(url, btn) {
+            const ta = document.createElement('textarea');
+            ta.value = url;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                btn.innerHTML = '<i class="fas fa-check"></i> Copied!';
+                setTimeout(() => { btn.innerHTML = '<i class="fas fa-link"></i> Copy link'; }, 2000);
+            } catch (e) {}
+            document.body.removeChild(ta);
+        }
+
+        async toggleFollow(btn) {
+            if (!(await window.authPrompt.ensureSignedIn('You need an account to follow users.'))) return;
+            const method = this.isFollowing ? 'DELETE' : 'POST';
+            btn.disabled = true;
+            try {
+                const res = await fetch(`/api/follows/${this.profileUsername}`, {
+                    method,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin'
+                });
+                const data = res.ok ? await res.json().catch(() => ({})) : null;
+                if (res.ok) {
+                    this.isFollowing = !this.isFollowing;
+                    btn.className = `btn ${this.isFollowing ? 'btn-outline' : 'btn-primary'} btn-sm profile-action-btn`;
+                    btn.innerHTML = `<i class="fas fa-${this.isFollowing ? 'user-check' : 'user-plus'}"></i> ${this.isFollowing ? 'Following' : 'Follow'}`;
+                    if (window.toast) window.toast.success(this.isFollowing ? 'Following!' : 'Unfollowed.');
+                } else if (res.status === 401 || res.status === 403) {
+                    const errBody = await res.json().catch(() => ({}));
+                    await window.authPrompt.handleRestrictedApiError(res, errBody, 'You need an account to follow users.');
+                } else if (window.toast) {
+                    window.toast.error(data && data.message ? data.message : 'Request failed');
+                }
+            } catch (e) {
+                if (window.toast) window.toast.error('Request failed');
+            }
+            btn.disabled = false;
+        }
+
+        async fetchIgnoreStatus() {
+            try {
+                const res = await fetch(`/api/ignore/${this.profileUsername}/status`, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin'
+                });
+                return res.ok ? await res.json() : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async toggleIgnore(btn) {
+            if (!(await window.authPrompt.ensureSignedIn('You need an account to ignore users.'))) return;
+            const method = this.isIgnored ? 'DELETE' : 'POST';
+            btn.disabled = true;
+            try {
+                const res = await fetch(`/api/ignore/${this.profileUsername}`, {
+                    method,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin'
+                });
+                const data = res.ok ? await res.json().catch(() => ({})) : null;
+                if (res.ok) {
+                    this.isIgnored = !this.isIgnored;
+                    btn.title = this.isIgnored ? 'Stop ignoring this user' : 'Ignore this user (hide their content and block interactions)';
+                    btn.innerHTML = `<i class="fas fa-${this.isIgnored ? 'user-check' : 'user-slash'}"></i> ${this.isIgnored ? 'Unignore' : 'Ignore'}`;
+                    if (window.toast) window.toast.success(this.isIgnored ? 'User ignored. Their content is now hidden from you.' : 'User unignored.');
+                    // Refresh the wall so ignored/unignored content disappears/reappears.
+                    if (typeof this.loadWallMessages === 'function') {
+                        this.loadWallMessages(1);
+                    }
+                } else if (res.status === 401 || res.status === 403) {
+                    const errBody = await res.json().catch(() => ({}));
+                    await window.authPrompt.handleRestrictedApiError(res, errBody, 'You need an account to ignore users.');
+                } else if (window.toast) {
+                    window.toast.error(data && data.message ? data.message : 'Request failed');
+                }
+            } catch (e) {
+                if (window.toast) window.toast.error('Request failed');
+            }
+            btn.disabled = false;
+        }
+
+        updateProfileImage(containerId, imageUrl) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.textContent = '';
+            const normalized = imageUrl && !imageUrl.startsWith('/') && !/^https?:\/\//i.test(imageUrl) ? '/' + imageUrl : imageUrl;
+            const safe = this.safeImageUrl(normalized);
+            if (safe) {
+                const img = document.createElement('img');
+                img.src = safe;
+                img.alt = 'Profile Avatar';
+                img.addEventListener('error', () => {
+                    container.textContent = '';
+                    const icon = document.createElement('i');
+                    icon.className = 'fas fa-user';
+                    container.appendChild(icon);
+                });
+                container.appendChild(img);
+            } else {
+                const icon = document.createElement('i');
+                icon.className = 'fas fa-user';
+                container.appendChild(icon);
+            }
+        }
+
+        updateBannerImage(containerId, imageUrl) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            const normalized = imageUrl && !imageUrl.startsWith('/') && !/^https?:\/\//i.test(imageUrl) ? '/' + imageUrl : imageUrl;
+            const safe = this.safeImageUrl(normalized);
+            if (safe) {
+                // Wrap in CSS.escape so paren/quote chars in the URL cannot
+                // break out of the `url(...)` function and inject further
+                // CSS declarations.
+                const escaped = (window.CSS && CSS.escape) ? CSS.escape(safe) : safe.replace(/["'()\\]/g, '\\$&');
+                container.style.backgroundImage = `url("${escaped}")`;
+            } else {
+                container.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+            }
+        }
+
+        populateSocialLinks(socialLinks) {
+            const container = document.getElementById('socialLinks');
+            if (!container) return;
+
+            if (!socialLinks || Object.keys(socialLinks).length === 0) {
+                container.innerHTML = '<p class="no-social">No social links yet</p>';
+                return;
+            }
+
+            const standardLinks = Object.entries(socialLinks)
+                .filter(([key, value]) => {
+                    if (key === 'custom_links' || key === 'location' || typeof value !== 'string') return false;
+                    return value && value.trim() !== '';
+                })
+                .map(([platform, url]) => {
+                    const icons = {
+                        twitter: 'fab fa-twitter',
+                        github: 'fab fa-github',
+                        linkedin: 'fab fa-linkedin',
+                        instagram: 'fab fa-instagram',
+                        facebook: 'fab fa-facebook',
+                        youtube: 'fab fa-youtube',
+                        tiktok: 'fab fa-tiktok',
+                        discord: 'fab fa-discord',
+                        twitch: 'fab fa-twitch',
+                        reddit: 'fab fa-reddit',
+                        snapchat: 'fab fa-snapchat',
+                        pinterest: 'fab fa-pinterest',
+                        telegram: 'fab fa-telegram',
+                        whatsapp: 'fab fa-whatsapp',
+                        spotify: 'fab fa-spotify',
+                        steam: 'fab fa-steam',
+                        medium: 'fab fa-medium',
+                        devto: 'fab fa-dev',
+                        codepen: 'fab fa-codepen',
+                        stackoverflow: 'fab fa-stack-overflow',
+                        behance: 'fab fa-behance',
+                        dribbble: 'fab fa-dribbble',
+                        figma: 'fab fa-figma',
+                        website: 'fas fa-globe',
+                        blog: 'fas fa-blog'
+                    };
+                    const icon = icons[platform] || 'fas fa-link';
+                    const safeUrl = this.safeLinkUrl(url);
+                    if (!safeUrl) return '';
+                    const platformLabel = this.escapeHtml(platform.charAt(0).toUpperCase() + platform.slice(1));
+                    return `<a href="${this.escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="social-link">
+                        <i class="${this.escapeHtml(icon)}"></i>
+                        <span>${platformLabel}</span>
+                    </a>`;
+                }).join('');
+
+            let locationHtml = '';
+            if (socialLinks.location && String(socialLinks.location).trim()) {
+                locationHtml = `<div class="social-location"><i class="fas fa-location-dot" aria-hidden="true"></i><span>${this.escapeHtml(String(socialLinks.location).trim())}</span></div>`;
+            }
+
+            // Handle custom links
+            let customLinks = '';
+            if (socialLinks.custom_links && Array.isArray(socialLinks.custom_links)) {
+                customLinks = socialLinks.custom_links
+                    .filter(link => link && link.title && link.url)
+                    .map(link => {
+                        const safeUrl = this.safeLinkUrl(link.url);
+                        if (!safeUrl) return '';
+                        return `<a href="${this.escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="social-link">
+                            <i class="fas fa-link"></i>
+                            <span>${this.escapeHtml(link.title)}</span>
+                        </a>`;
+                    }).join('');
+            }
+
+            const allLinks = locationHtml + standardLinks + customLinks;
+            container.innerHTML = allLinks || '<p class="no-social">No social links yet</p>';
+        }
+
+        async loadWallMessages(page = 1) {
+            const container = document.getElementById('wallMessages');
+            if (!container) return;
+            container.innerHTML = '<div class="wall-loading"><i class="fas fa-spinner fa-spin"></i> Loading messages...</div>';
+            await this._hydrateWall(this.profileUsername, page, this.currentWallSort);
+        }
+
+        async loadRecentPosts() {
+            await this._hydratePosts(this.profileUsername);
+        }
+
+        renderWallMessages(messages, pagination) {
+            const container = document.getElementById('wallMessages');
+            if (!container) return;
+
+            if (!messages || messages.length === 0) {
+                const onPageTwoOrMore = pagination && Number(pagination.currentPage) > 1;
+                const msg = onPageTwoOrMore ? 'No messages on this page.' : 'No messages yet. Be the first to leave a message!';
+                let html = '<div class="no-messages-block"><i class="fas fa-comment-dots no-messages-icon"></i><p class="no-messages">' + msg + '</p></div>';
+                if (onPageTwoOrMore) {
+                    const cur = Math.max(1, Math.floor(Number(pagination.currentPage) || 1));
+                    const total = Math.max(1, Math.floor(Number(pagination.totalPages) || 1));
+                    const prevPage = Math.max(1, cur - 1);
+                    html += `
+                        <nav class="wall-pagination" aria-label="Wall messages pagination">
+                            <span class="pagination-info">Page ${cur} of ${total}</span>
+                            <div class="pagination-controls">
+                                <button type="button" class="btn btn-outline btn-sm" data-action="call" data-target="profileWall" data-method="loadWallMessages" data-arg-0="1">
+                                    <i class="fas fa-chevron-left"></i> First page
+                                </button>
+                                <button type="button" class="btn btn-outline btn-sm" data-action="call" data-target="profileWall" data-method="loadWallMessages" data-arg-0="${prevPage}">
+                                    <i class="fas fa-chevron-left"></i> Previous
+                                </button>
+                            </div>
+                        </nav>`;
+                }
+                if (window.assignHtmlPartial) window.assignHtmlPartial(container, html);
+                else container.innerHTML = html;
+                return;
+            }
+
+            const replyLimit = REPLIES_SHOWN_INITIAL;
+            const messagesHTML = messages.map(message => {
+                const replies = message.replies || [];
+                const totalReplies = replies.length;
+                const repliesToShow = totalReplies <= replyLimit ? replies : replies.slice(0, replyLimit);
+                const hiddenCount = totalReplies - replyLimit;
+                const nextReplyBatch = Math.min(REPLIES_SHOWN_INCREMENT, hiddenCount);
+                const messageId = Number(message.id) || 0;
+                const authorUrl = `/user/${encodeURIComponent(message.author_username || '')}`;
+                const safeAvatar = this.safeImageUrl(message.author_avatar);
+                return `
+                <article class="wall-message" data-message-id="${messageId}">
+                    <a href="${authorUrl}" class="message-avatar-link" aria-label="View ${this.escapeHtml(message.author_name || '')}'s profile">
+                        <div class="message-avatar">
+                            ${safeAvatar ? `<img src="${this.escapeHtml(safeAvatar)}" alt="" data-fallback-icon="user">` : '<i class="fas fa-user"></i>'}
+                        </div>
+                    </a>
+                    <div class="message-content">
+                        <header class="message-header">
+                            <div class="message-meta">
+                                <a href="${authorUrl}" class="author-name">${this.escapeHtml(message.author_name || message.author_username)}</a>
+                                <a href="${authorUrl}" class="author-username">@${this.escapeHtml(message.author_username)}</a>
+                            </div>
+                            <div class="message-header-end">
+                                <time class="comment-date" datetime="${this.escapeHtml(message.created_at)}">${this.escapeHtml(this.formatWallDate(message.created_at))}</time>
+                                ${this.wallActionButtons(message, messageId)}
+                            </div>
+                        </header>
+                        ${this.wallBodyHtml(message, messageId)}
+                        <div class="edit-wall-form d-none" id="edit-wall-${messageId}">
+                            <textarea class="reply-textarea" id="edit-wall-textarea-${messageId}" maxlength="500" rows="3">${this.escapeHtml(message.content)}</textarea>
+                            <div class="reply-actions m-t-xs">
+                                <button type="button" class="btn btn-sm btn-primary" data-action="call" data-target="profileWall" data-method="saveEditWall" data-arg-0="${messageId}">Save</button>
+                                <button type="button" class="btn btn-sm btn-outline" data-action="call" data-target="profileWall" data-method="cancelEditWall" data-arg-0="${messageId}">Cancel</button>
+                            </div>
+                        </div>
+                        <div class="message-actions">
+                            ${this.wallInteractionBlock(message, messageId, false)}
+                        </div>
+                        <div class="reply-form d-none" id="reply-form-${messageId}">
+                            <textarea class="reply-textarea" placeholder="Write a reply..." maxlength="500" rows="2"></textarea>
+                            <div class="reply-actions">
+                                <span class="char-count">0/500</span>
+                                <button type="button" class="btn btn-sm btn-primary" data-action="call" data-target="profileWall" data-method="postReply" data-arg-0="${messageId}">Post Reply</button>
+                                <button type="button" class="btn btn-sm btn-outline" data-action="call" data-target="profileWall" data-method="hideReplyForm" data-arg-0="${messageId}">Cancel</button>
+                            </div>
+                        </div>
+                        ${totalReplies > 0 ? `
+                            <div class="message-replies" data-message-id="${messageId}">
+                                ${repliesToShow.map(reply => this.renderReply(reply)).join('')}
+                                ${hiddenCount > 0 ? `
+                                    <button type="button" class="show-more-replies" data-action="call" data-target="profileWall" data-method="showMoreReplies" data-arg-0="${messageId}" data-visible-count="0">
+                                        <i class="fas fa-chevron-down"></i> Show ${nextReplyBatch} more ${nextReplyBatch === 1 ? 'reply' : 'replies'}
+                                    </button>
+                                    <div class="replies-hidden" id="replies-hidden-${messageId}">
+                                        ${replies.slice(replyLimit).map(reply => `<div class="hidden-reply-item d-none">${this.renderReply(reply)}</div>`).join('')}
+                                    </div>
+                                ` : ''}
+                            </div>
+                        ` : ''}
+                    </div>
+                </article>
+                `;
+            }).join('');
+
+            let paginationHTML = '';
+            if (pagination && Number(pagination.totalPages) > 1) {
+                const cur = Math.max(1, Math.floor(Number(pagination.currentPage) || 1));
+                const total = Math.max(1, Math.floor(Number(pagination.totalPages) || 1));
+                const hasPrevPage = !!pagination.hasPrevPage;
+                const hasNextPage = !!pagination.hasNextPage;
+                const prevArg = cur > 1 ? cur - 1 : 1;
+                const nextArg = cur + 1;
+                paginationHTML = `
+                    <nav class="wall-pagination" aria-label="Wall messages pagination">
+                        <span class="pagination-info">Page ${cur} of ${total}</span>
+                        <div class="pagination-controls">
+                            ${hasPrevPage ? `<button type="button" class="btn btn-outline btn-sm" data-action="call" data-target="profileWall" data-method="loadWallMessages" data-arg-0="${prevArg}"><i class="fas fa-chevron-left"></i> Previous</button>` : ''}
+                            ${hasNextPage ? `<button type="button" class="btn btn-outline btn-sm" data-action="call" data-target="profileWall" data-method="loadWallMessages" data-arg-0="${nextArg}">Next <i class="fas fa-chevron-right"></i></button>` : ''}
+                        </div>
+                    </nav>
+                `;
+            }
+            const wallHtml = messagesHTML + paginationHTML;
+            if (window.assignHtmlPartial) window.assignHtmlPartial(container, wallHtml);
+            else container.innerHTML = wallHtml;
+        }
+
+        renderReply(reply) {
+            const replyId = Number(reply.id) || 0;
+            const authorUrl = `/user/${encodeURIComponent(reply.author_username || '')}`;
+            const safeAvatar = this.safeImageUrl(reply.author_avatar);
+            return `
+                <div class="wall-reply">
+                    <a href="${authorUrl}" class="reply-avatar-link">
+                        <div class="reply-avatar">
+                            ${safeAvatar ? `<img src="${this.escapeHtml(safeAvatar)}" alt="" data-fallback-icon="user">` : '<i class="fas fa-user"></i>'}
+                        </div>
+                    </a>
+                    <div class="reply-content">
+                        <header class="reply-header">
+                            <div class="reply-meta">
+                                <a href="${authorUrl}" class="author-name">${this.escapeHtml(reply.author_name || reply.author_username)}</a>
+                                <a href="${authorUrl}" class="author-username">@${this.escapeHtml(reply.author_username)}</a>
+                            </div>
+                            <div class="message-header-end">
+                                <time class="comment-date" datetime="${this.escapeHtml(reply.created_at)}">${this.escapeHtml(this.formatWallDate(reply.created_at))}</time>
+                                ${this.wallActionButtons(reply, replyId)}
+                            </div>
+                        </header>
+                        ${this.isWallMessageDeleted(reply)
+                            ? `<p class="reply-text comment-deleted-by-user" id="wall-text-${replyId}"><span class="comment-deleted-label">${this.escapeHtml(this.getWallDeletionLabel(reply))}</span></p>`
+                            : `<p class="reply-text" id="wall-text-${replyId}">${this.escapeHtml(reply.content)}${reply.updated_at && reply.updated_at !== reply.created_at ? ' <span class="text-italic-muted">(edited)</span>' : ''}${this.wallModerationTag(reply)}</p>`}
+                        <div class="edit-wall-form d-none" id="edit-wall-${replyId}">
+                            <textarea class="reply-textarea" id="edit-wall-textarea-${replyId}" maxlength="500" rows="2">${this.escapeHtml(reply.content)}</textarea>
+                            <div class="reply-actions m-t-xs">
+                                <button type="button" class="btn btn-sm btn-primary" data-action="call" data-target="profileWall" data-method="saveEditWall" data-arg-0="${replyId}">Save</button>
+                                <button type="button" class="btn btn-sm btn-outline" data-action="call" data-target="profileWall" data-method="cancelEditWall" data-arg-0="${replyId}">Cancel</button>
+                            </div>
+                        </div>
+                        ${this.wallInteractionBlock(reply, replyId, true)}
+                    </div>
+                </div>
+            `;
+        }
+
+        showMoreReplies(messageId) {
+            const btn = document.querySelector(`.wall-message[data-message-id="${messageId}"] .show-more-replies`);
+            const hidden = document.getElementById(`replies-hidden-${messageId}`);
+            if (!btn || !hidden) return;
+            const hiddenReplyEls = hidden.querySelectorAll('.hidden-reply-item');
+            if (!hiddenReplyEls.length) return;
+
+            const currentlyVisible = Number(btn.getAttribute('data-visible-count')) || 0;
+            const remaining = hiddenReplyEls.length - currentlyVisible;
+
+            if (remaining <= 0) {
+                this.collapseReplies(messageId);
+                return;
+            }
+
+            const revealCount = Math.min(REPLIES_SHOWN_INCREMENT, remaining);
+            for (let i = currentlyVisible; i < currentlyVisible + revealCount; i += 1) {
+                if (hiddenReplyEls[i]) {
+                    hiddenReplyEls[i].classList.remove('d-none');
+                    hiddenReplyEls[i].classList.add('d-block');
+                }
+            }
+
+            const newVisibleCount = currentlyVisible + revealCount;
+            btn.setAttribute('data-visible-count', String(newVisibleCount));
+
+            const remainingAfterReveal = hiddenReplyEls.length - newVisibleCount;
+            if (remainingAfterReveal > 0) {
+                const nextBatch = Math.min(REPLIES_SHOWN_INCREMENT, remainingAfterReveal);
+                btn.innerHTML = `<i class="fas fa-chevron-down"></i> Show ${nextBatch} more ${nextBatch === 1 ? 'reply' : 'replies'}`;
+            } else {
+                btn.innerHTML = '<i class="fas fa-chevron-up"></i> Show fewer';
+            }
+        }
+
+        collapseReplies(messageId) {
+            const btn = document.querySelector(`.wall-message[data-message-id="${messageId}"] .show-more-replies`);
+            const hidden = document.getElementById(`replies-hidden-${messageId}`);
+            if (!btn || !hidden) return;
+
+            const hiddenReplyEls = hidden.querySelectorAll('.hidden-reply-item');
+            hiddenReplyEls.forEach(replyEl => {
+                replyEl.classList.remove('d-block');
+                replyEl.classList.add('d-none');
+            });
+
+            btn.setAttribute('data-visible-count', '0');
+            const nextBatch = Math.min(REPLIES_SHOWN_INCREMENT, hiddenReplyEls.length);
+            btn.innerHTML = `<i class="fas fa-chevron-down"></i> Show ${nextBatch} more ${nextBatch === 1 ? 'reply' : 'replies'}`;
+        }
+
+        renderRecentPosts(posts) {
+            const container = document.getElementById('recentPosts');
+            if (!container) return;
+
+            if (!posts || posts.length === 0) {
+                container.innerHTML = '<div class="no-posts">No posts yet</div>';
+                return;
+            }
+
+            const postsHTML = posts.slice(0, 5).map(post => `
+                <a href="/blogs/${encodeURIComponent(post.slug || '')}" class="recent-post">
+                    <span class="recent-post-title">${this.escapeHtml(post.title)}</span>
+                    <span class="recent-post-meta">
+                        <time>${this.escapeHtml(new Date(post.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }))}</time>
+                        <span class="recent-post-views"><i class="fas fa-eye" aria-hidden="true"></i> ${Number(post.view_count) || 0}</span>
+                    </span>
+                </a>
+            `).join('');
+
+            container.innerHTML = postsHTML;
+        }
+
+        setupEventListeners() {
+            // Character count for message textarea
+            const messageText = document.getElementById('messageText');
+            const charCount = document.getElementById('charCount');
+
+            if (messageText && charCount) {
+                messageText.addEventListener('input', () => {
+                    const count = messageText.value.length;
+                    charCount.textContent = `${count}/500`;
+
+                    charCount.classList.remove('text-danger', 'text-warning', 'text-muted');
+                    if (count > 500) charCount.classList.add('text-danger');
+                    else if (count > 450) charCount.classList.add('text-warning');
+                    else charCount.classList.add('text-muted');
+                });
+            }
+
+            // Post message button
+            const postMessageBtn = document.getElementById('postMessageBtn');
+            if (postMessageBtn) {
+                postMessageBtn.addEventListener('click', () => {
+                    this.postMessage();
+                });
+            }
+        }
+
+        async postMessage() {
+            if (this.profileWallLocked) {
+                if (window.toast) window.toast.error('Wall comments are locked.');
+                return;
+            }
+
+            const messageText = document.getElementById('messageText');
+            const content = messageText?.value?.trim();
+
+            if (!content) {
+                window.toast.warning('Please enter a message');
+                return;
+            }
+
+            if (!(await window.authPrompt.ensureSignedIn('You need an account to post on the wall.'))) return;
+
+            try {
+                // Process mentions in message text
+                const mentions = window.mentionSystem ? window.mentionSystem.extractMentions(content) : [];
+
+                const response = await fetch(`/api/users/${this.profileUsername}/wall`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ 
+                        content: content,
+                        mentions: mentions
+                    })
+                });
+
+                const data = await response.json().catch(() => ({}));
+                if (response.ok) {
+                    if (messageText) messageText.value = '';
+                    const charCount = document.getElementById('charCount');
+                    if (charCount) charCount.textContent = '0/500';
+                    await this.loadWallMessages(1);
+                    this.wallActionToast(data, 'Message posted successfully!');
+                } else {
+                    if (response.status === 401 || response.status === 403) {
+                        await window.authPrompt.handleRestrictedApiError(response, data, 'You need an account to post messages.');
+                    } else {
+                        window.toast.error(data.message || 'Failed to post message');
+                    }
+                }
+            } catch (error) {
+                console.error('Error posting message:', error);
+                window.toast.error('Error posting message');
+            }
+        }
+
+        async toggleWallLock() {
+            const nextState = !this.profileWallLocked;
+            const actionText = nextState ? 'lock' : 'unlock';
+            const confirmed = await window.toast.confirm(`Are you sure you want to ${actionText} your profile wall?`, {
+                title: `${nextState ? 'Lock' : 'Unlock'} Wall`,
+                confirmText: nextState ? 'Lock' : 'Unlock',
+                confirmDanger: nextState
+            });
+            if (!confirmed) return;
+
+            try {
+                const currentUser = window.authManager && window.authManager.getCurrentUser();
+                const isOwnProfile = currentUser && currentUser.username === this.profileUsername;
+
+                const url = isOwnProfile ? '/api/users/wall-lock' : `/api/admin/users/${this.profileUserId}/wall-lock`;
+                const response = await fetch(url, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({ locked: nextState })
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    if (window.toast) window.toast.success(data.message);
+                    this.profileWallLocked = nextState;
+                    this._invalidateProfileCache(this.profileUsername);
+                    await this.loadProfile();
+                } else {
+                    if (window.toast) window.toast.error(data.message || 'Failed to toggle lock state');
+                }
+            } catch (error) {
+                console.error('Toggle wall lock failed:', error);
+                if (window.toast) window.toast.error('Server error');
+            }
+        }
+
+        showReplyForm(messageId) {
+            if (this.profileWallLocked) {
+                if (window.toast) window.toast.error('Wall comments are locked');
+                return;
+            }
+            const replyForm = document.getElementById(`reply-form-${messageId}`);
+            if (replyForm) {
+                replyForm.classList.remove('d-none');
+                replyForm.classList.add('d-block');
+                const textarea = replyForm.querySelector('.reply-textarea');
+                textarea.focus();
+
+                // Add character count listener
+                textarea.addEventListener('input', (e) => {
+                    const length = e.target.value.length;
+                    const charCount = replyForm.querySelector('.char-count');
+                    charCount.textContent = `${length}/500`;
+
+                    charCount.classList.remove('text-danger', 'text-warning', 'text-muted');
+                    if (length > 500) charCount.classList.add('text-danger');
+                    else if (length > 450) charCount.classList.add('text-warning');
+                    else charCount.classList.add('text-muted');
+                });
+            }
+        }
+
+        hideReplyForm(messageId) {
+            const replyForm = document.getElementById(`reply-form-${messageId}`);
+            if (replyForm) {
+                replyForm.classList.remove('d-block');
+                replyForm.classList.add('d-none');
+                const textarea = replyForm.querySelector('.reply-textarea');
+                textarea.value = '';
+                const charCount = replyForm.querySelector('.char-count');
+                charCount.textContent = '0/500';
+                charCount.classList.remove('text-danger', 'text-warning');
+                charCount.classList.add('text-muted');
+            }
+        }
+
+        async postReply(messageId) {
+            const replyForm = document.getElementById(`reply-form-${messageId}`);
+            const textarea = replyForm.querySelector('.reply-textarea');
+            const content = textarea.value.trim();
+
+            if (!content) {
+                window.toast.warning('Please enter a reply');
+                return;
+            }
+
+            if (content.length > 500) {
+                window.toast.warning('Reply is too long (max 500 characters)');
+                return;
+            }
+
+            if (!(await window.authPrompt.ensureSignedIn('You need an account to reply on the wall.'))) return;
+
+            try {
+                // Process mentions in reply text
+                const mentions = window.mentionSystem ? window.mentionSystem.extractMentions(content) : [];
+
+                const response = await fetch(`/api/users/${this.profileUsername}/wall/${messageId}/reply`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ 
+                        content: content,
+                        mentions: mentions
+                    })
+                });
+
+                const data = await response.json().catch(() => ({}));
+                if (response.ok) {
+                    textarea.value = '';
+                    this.hideReplyForm(messageId);
+                    await this.loadWallMessages(this.currentWallPage);
+                    this.wallActionToast(data, 'Reply posted successfully!');
+                } else {
+                    if (response.status === 401 || response.status === 403) {
+                        await window.authPrompt.handleRestrictedApiError(response, data, 'You need an account to post replies.');
+                    } else {
+                        window.toast.error(data.message || 'Failed to post reply');
+                    }
+                }
+            } catch (error) {
+                console.error('Error posting reply:', error);
+                window.toast.error('Error posting reply');
+            }
+        }
+
+        formatWallDate(dateStr) {
+            const d = new Date(dateStr);
+            try {
+                return d.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            } catch (e) {
+                return d.toLocaleDateString();
+            }
+        }
+
+        escapeHtml(text) {
+            // Escape so the result is safe in BOTH text-node and double-quoted
+            // attribute contexts. Plain `textContent → innerHTML` leaves `"`
+            // unescaped, which breaks out of href="..." / src="..." sinks.
+            return String(text == null ? '' : text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        /**
+         * Only allow site-relative (`/foo`) or absolute http(s) URLs for
+         * image src attributes. Everything else (including `javascript:` and
+         * `data:`) is rejected so a poisoned avatar column cannot execute.
+         */
+        safeImageUrl(u) {
+            if (!u || typeof u !== 'string') return '';
+            const t = u.trim();
+            if (!t) return '';
+            if (t.startsWith('/')) return t;
+            if (/^https?:\/\//i.test(t)) return t;
+            return '';
+        }
+
+        /**
+         * CSS color sanitizer for inline `style="color: ..."` values. Accepts
+         * #rgb / #rrggbb and rgb()/rgba(). Anything else falls back to a safe
+         * default so a malicious role color cannot inject additional CSS rules.
+         */
+        safeColor(c) {
+            const v = String(c || '').trim();
+            if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)) return v;
+            if (/^rgba?\([\d\s.,%]+\)$/i.test(v)) return v;
+            return '#6B7280';
+        }
+
+        /**
+         * Link URL sanitizer for user-supplied social/custom links. Blocks
+         * `javascript:`, `data:`, and other non-http(s) schemes that could
+         * lead to XSS when interpolated into an `href`.
+         */
+        safeLinkUrl(u) {
+            if (!u || typeof u !== 'string') return '';
+            const t = u.trim();
+            if (!t) return '';
+            if (t.startsWith('/')) return t;
+            if (/^https?:\/\//i.test(t)) return t;
+            if (/^mailto:/i.test(t)) return t;
+            return '';
+        }
+
+        isCurrentUserAuthor(authorId) {
+            const currentUser = window.authManager && window.authManager.getCurrentUser();
+            return currentUser && authorId != null && Number(currentUser.id) === Number(authorId);
+        }
+
+        startEditWall(messageId) {
+            const textEl = document.getElementById(`wall-text-${messageId}`);
+            const formEl = document.getElementById(`edit-wall-${messageId}`);
+            if (textEl) textEl.classList.add('d-none');
+            if (formEl) {
+                formEl.classList.remove('d-none');
+                formEl.classList.add('d-block');
+            }
+        }
+
+        cancelEditWall(messageId) {
+            const textEl = document.getElementById(`wall-text-${messageId}`);
+            const formEl = document.getElementById(`edit-wall-${messageId}`);
+            if (textEl) textEl.classList.remove('d-none');
+            if (formEl) {
+                formEl.classList.remove('d-block');
+                formEl.classList.add('d-none');
+            }
+        }
+
+        async saveEditWall(messageId) {
+            const textarea = document.getElementById(`edit-wall-textarea-${messageId}`);
+            if (!textarea) return;
+            const content = textarea.value.trim();
+            if (!content) {
+                if (window.toast) window.toast.warning('Message cannot be empty');
+                return;
+            }
+            try {
+                const response = await fetch(`/api/users/${this.profileUsername}/wall/${messageId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ content })
+                });
+                const data = await response.json().catch(() => ({}));
+                if (response.ok) {
+                    this.wallActionToast(data, 'Message updated');
+                    this.loadWallMessages(this.currentWallPage);
+                } else {
+                    if (response.status === 401 || response.status === 403) {
+                        await window.authPrompt.handleRestrictedApiError(response, data, 'You need an account to edit wall messages.');
+                    } else if (window.toast) {
+                        window.toast.error(data.message || 'Failed to update message');
+                    }
+                }
+            } catch (_) {
+                if (window.toast) window.toast.error('Failed to update message');
+            }
+        }
+
+        async voteWallMessage(messageId, type) {
+            if (!(await window.authPrompt.ensureSignedIn('You need an account to vote on wall messages.'))) return;
+
+            try {
+                const response = await fetch(`/api/users/${this.profileUsername}/wall/${messageId}/vote`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ type })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+
+                    // Simple UI update without full reload
+                    const upEl = document.getElementById(`wall-upvotes-${messageId}`);
+                    const downEl = document.getElementById(`wall-downvotes-${messageId}`);
+                    const upBtn = upEl?.closest('.vote-btn');
+                    const downBtn = downEl?.closest('.vote-btn');
+
+                    if (data.action === 'added') {
+                        if (type === 'up') {
+                            if (upEl) upEl.innerText = parseInt(upEl.innerText) + 1;
+                            if (upBtn) upBtn.classList.add('active');
+                        } else {
+                            if (downEl) downEl.innerText = parseInt(downEl.innerText) + 1;
+                            if (downBtn) downBtn.classList.add('active');
+                        }
+                    } else if (data.action === 'removed') {
+                        if (type === 'up') {
+                            if (upEl) upEl.innerText = Math.max(0, parseInt(upEl.innerText) - 1);
+                            if (upBtn) upBtn.classList.remove('active');
+                        } else {
+                            if (downEl) downEl.innerText = Math.max(0, parseInt(downEl.innerText) - 1);
+                            if (downBtn) downBtn.classList.remove('active');
+                        }
+                    } else if (data.action === 'updated') {
+                        if (type === 'up') {
+                            if (upEl) upEl.innerText = parseInt(upEl.innerText) + 1;
+                            if (upBtn) upBtn.classList.add('active');
+                            if (downEl) downEl.innerText = Math.max(0, parseInt(downEl.innerText) - 1);
+                            if (downBtn) downBtn.classList.remove('active');
+                        } else {
+                            if (downEl) downEl.innerText = parseInt(downEl.innerText) + 1;
+                            if (downBtn) downBtn.classList.add('active');
+                            if (upEl) upEl.innerText = Math.max(0, parseInt(upEl.innerText) - 1);
+                            if (upBtn) upBtn.classList.remove('active');
+                        }
+                    }
+                } else {
+                    const err = await response.json().catch(() => ({}));
+                    if (response.status === 401 || response.status === 403) {
+                        await window.authPrompt.handleRestrictedApiError(response, err, 'You need an account to vote on wall messages.');
+                    } else if (window.toast) {
+                        window.toast.error(err.message || 'Failed to vote');
+                    }
+                }
+            } catch (error) {
+                console.error('Vote error:', error);
+            }
+        }
+
+        setWallSort(sort) {
+            this.currentWallSort = sort;
+
+            document.querySelectorAll('.wall-filter-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.sort === sort);
+            });
+
+            this.loadWallMessages(1);
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        var chromeReady = (typeof loadSiteChrome === 'function') ? loadSiteChrome() : Promise.resolve();
+            if (typeof hideLoadingScreen === 'function') chromeReady.then(hideLoadingScreen).catch(hideLoadingScreen);
+
+        // Initialize ProfileWall immediately - profiles are public
+        window.profileWall = new ProfileWall();
+    });
+
+    </script>
+</body>
+</html> 

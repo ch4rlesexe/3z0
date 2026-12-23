@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your contact request - 3Z0</title>
+    <link rel="icon" type="image/png" href="/assets/nobg.png">
+    <link rel="stylesheet" href="/style.css?v=1.2.3">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script>
+        (function() {
+            const theme = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --card-bg: #ffffff;
+            --border-color: #e2e8f0;
+            --text-muted: #64748b;
+            --background: #f8fafc;
+        }
+        [data-theme="dark"] {
+            --primary: #3b82f6;
+            --card-bg: #1e293b;
+            --border-color: #334155;
+            --text-muted: #94a3b8;
+            --background: #0f172a;
+        }
+        body { background: var(--background); transition: background 0.3s ease; }
+        .thread-container { max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+        .thread-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem; margin-bottom: 1rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .thread-card.staff { border-left: 4px solid var(--primary); }
+        .thread-card.you { border-left: 4px solid #10b981; }
+        .thread-meta { font-size: 0.875rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+        .thread-message { white-space: pre-wrap; word-break: break-word; color: var(--text-color); }
+        .thread-reply-form { margin-top: 1.5rem; }
+        .thread-reply-form textarea { width: 100%; min-height: 120px; padding: 0.75rem; border-radius: 8px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-color); font-family: inherit; }
+        .thread-reply-form button { margin-top: 0.5rem; padding: 0.5rem 1.25rem; border-radius: 8px; background: var(--primary); color: #fff; border: none; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 0.5rem; transition: all 0.2s ease; }
+        .thread-reply-form button:hover { opacity: 0.9; transform: translateY(-1px); }
+        .thread-reply-form button:disabled { opacity: 0.6; cursor: not-allowed; }
+        .thread-error { color: #ef4444; margin: 1rem 0; }
+        .thread-loading { text-align: center; padding: 2rem; color: var(--text-muted); }
+        .thread-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+        .thread-title { font-size: 1.25rem; font-weight: 700; color: var(--text-color); }
+        a.back-link { color: var(--primary); text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; font-weight: 500; }
+        a.back-link:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <div id="navbar-container"></div>
+    <main class="thread-container">
+        <p><a href="/contact" class="back-link"><i class="fas fa-arrow-left"></i> Back to contact</a></p>
+        <div id="thread-root">
+            <div class="thread-loading" id="threadLoading">Loading your conversation…</div>
+            <div id="threadContent" class="d-none"></div>
+            <div id="threadError" class="thread-error d-none"></div>
+        </div>
+    </main>
+    <div id="footer-container"></div>
+    <script src="/js/theme.js"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/js/cookie-consent.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/layout.js"></script>
+    <script src="/js/notifications-loader.js?v=1.2.3" defer></script>
+    <script src="/js/notifications-toast.js"></script>
+    <script src="/js/main.js"></script>
+    <script src="/js/announcements-banner.js"></script>
+    <script>
+        (function() {
+            const token = window.location.pathname.split('/contact/thread/')[1];
+            if (!token) {
+                document.getElementById('threadLoading').style.display = 'none';
+                document.getElementById('threadError').style.display = 'block';
+                document.getElementById('threadError').textContent = 'Invalid link.';
+                return;
+            }
+            const root = document.getElementById('thread-root');
+            const loading = document.getElementById('threadLoading');
+            const content = document.getElementById('threadContent');
+            const errEl = document.getElementById('threadError');
+
+            function showError(msg) {
+                loading.style.display = 'none';
+                content.style.display = 'none';
+                errEl.style.display = 'block';
+                errEl.textContent = msg;
+            }
+
+            function decodeDisplayText(str) {
+                if (str == null) return '';
+                return String(str)
+                    .replace(/&amp;/g, '&')
+                    .replace(/&lt;/g, '<')
+                    .replace(/&gt;/g, '>')
+                    .replace(/&quot;/g, '"')
+                    .replace(/&#39;/g, "'");
+            }
+
+            function escapeHtml(s) {
+                if (s == null) return '';
+                const d = document.createElement('div');
+                d.textContent = decodeDisplayText(s);
+                return d.innerHTML;
+            }
+
+            async function loadThread() {
+                const res = await fetch('/api/contact/thread/' + encodeURIComponent(token));
+                if (!res.ok) {
+                    if (res.status === 404) showError('This conversation could not be found.');
+                    else if (res.status === 429) {
+                        const data = await res.json().catch(function() { return {}; });
+                        showError(data.message || 'Too many requests. Please try again later.');
+                    } else showError('Something went wrong. Please try again.');
+                    return;
+                }
+                const data = await res.json();
+                const req = data.request;
+                const responses = data.responses || [];
+                const statusBadge = req.status === 'open' 
+                    ? '<span class="badge badge-primary thread-status-badge thread-status-open">OPEN</span>'
+                    : '<span class="badge badge-secondary thread-status-badge thread-status-closed">CLOSED</span>';
+
+                let html = '<div class="thread-card"><div class="thread-header"><div class="thread-title">' + escapeHtml(req.subject) + '</div>' + statusBadge + '</div>';
+                html += '<div class="thread-meta">' + escapeHtml(req.name) + ' · ' + escapeHtml(new Date(req.created_at).toLocaleString()) + '</div>';
+                html += '<div class="thread-message">' + escapeHtml(req.message) + '</div></div>';
+                responses.forEach(function(r) {
+                    const from = r.is_from_requester ? 'You' : (r.responded_by_display_name || r.responded_by_username || '3Z0 Team');
+                    const cardClass = r.is_from_requester ? 'you' : 'staff';
+                    html += '<div class="thread-card ' + cardClass + '"><div class="thread-meta">' + escapeHtml(from) + ' · ' + escapeHtml(new Date(r.created_at).toLocaleString()) + '</div>';
+                    html += '<div class="thread-message">' + escapeHtml(r.message) + '</div></div>';
+                });
+
+                if (req.status === 'closed') {
+                    html += '<div class="thread-reply-form thread-closed-box"><p class="text-muted m-b-1rem"><i class="fas fa-lock"></i> This ticket is closed.</p><a href="/contact" class="btn btn-primary">Open a new ticket</a></div>';
+                } else {
+                    html += '<div class="thread-reply-form"><label for="replyMsg">Reply</label><br><textarea id="replyMsg" placeholder="Type your reply…"></textarea><br><button type="button" id="replyBtn"><i class="fas fa-paper-plane"></i> Send reply</button></div>';
+                }
+
+                if (window.assignHtmlPartial) window.assignHtmlPartial(content, html);
+                else content.innerHTML = html;
+                loading.style.display = 'none';
+                content.style.display = 'block';
+
+                const replyBtn = document.getElementById('replyBtn');
+                if (replyBtn) {
+                    replyBtn.addEventListener('click', async function() {
+                    const msg = document.getElementById('replyMsg').value.trim();
+                    if (!msg) return;
+                    const btn = document.getElementById('replyBtn');
+                    btn.disabled = true;
+                    const res2 = await fetch('/api/contact/thread/' + encodeURIComponent(token) + '/reply', {
+                        method: 'POST',
+                        headers: { 
+                            'Content-Type': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: JSON.stringify({ message: msg })
+                    });
+                    btn.disabled = false;
+                    if (!res2.ok) {
+                        const err = await res2.json().catch(function() { return {}; });
+                        const msg = err.message || 'Failed to send reply.';
+                        await window.toast.alert(msg, { title: res2.status === 429 ? 'Too many requests' : 'Error' });
+                        return;
+                    }
+                    document.getElementById('replyMsg').value = '';
+                    loadThread();
+                });
+                }
+            }
+            loadThread();
+        })();
+    </script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            var chromeReady = (typeof loadSiteChrome === 'function') ? loadSiteChrome() : Promise.resolve();
+            if (typeof hideLoadingScreen === 'function') chromeReady.then(hideLoadingScreen).catch(hideLoadingScreen);
+        });
+    </script>
+</body>
+</html>

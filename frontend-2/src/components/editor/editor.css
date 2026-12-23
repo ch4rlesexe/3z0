@@ -1,0 +1,419 @@
+/*
+ * Dark skin for Quill's snow theme, scoped to the post editor (.z-editor).
+ * Tokens come from styles.css; the body type matches .prose on the post page.
+ */
+
+.z-editor {
+  --z-toolbar-top: 64px;
+  position: relative;
+}
+.z-editor-focus .z-editor {
+  --z-toolbar-top: 0px;
+}
+
+/* ─── Toolbar ──────────────────────────────────────────────────────── */
+
+.z-editor .ql-toolbar.ql-snow {
+  position: sticky;
+  top: var(--z-toolbar-top);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 16px 16px 0 0;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  font-family: var(--font-sans);
+}
+.z-editor .ql-toolbar.ql-snow .ql-formats {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin: 0;
+  padding-right: 4px;
+  border-right: 1px solid var(--line);
+}
+.z-editor .ql-toolbar.ql-snow .ql-formats:last-child {
+  border-right: 0;
+}
+
+.z-editor .ql-toolbar.ql-snow button,
+.z-editor .ql-toolbar.ql-snow .z-tool,
+.z-editor .ql-toolbar.ql-snow .z-tool-emoji > button {
+  float: none;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border-radius: 8px;
+  color: var(--ink-2);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.z-editor .ql-toolbar.ql-snow button svg {
+  float: none;
+  width: 18px;
+  height: 18px;
+}
+.z-editor .ql-toolbar.ql-snow button:hover,
+.z-editor .ql-toolbar.ql-snow button:focus-visible {
+  background: var(--surface-3);
+  color: var(--ink);
+}
+.z-editor .ql-toolbar.ql-snow button.ql-active {
+  background: color-mix(in srgb, var(--brand) 22%, transparent);
+  color: var(--signal);
+}
+.z-editor .ql-toolbar.ql-snow button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Snow icons are stroked/filled SVG; map them to ink. */
+.z-editor .ql-snow .ql-stroke,
+.z-editor .ql-snow .ql-stroke-miter {
+  stroke: currentColor;
+}
+.z-editor .ql-snow .ql-fill,
+.z-editor .ql-snow .ql-stroke.ql-fill {
+  fill: currentColor;
+}
+.z-editor .ql-snow.ql-toolbar button:hover .ql-stroke,
+.z-editor .ql-snow.ql-toolbar button:focus .ql-stroke,
+.z-editor .ql-snow.ql-toolbar button.ql-active .ql-stroke,
+.z-editor .ql-snow.ql-toolbar button:hover:not(.ql-active) .ql-stroke,
+.z-editor .ql-snow.ql-toolbar .ql-picker-label:hover .ql-stroke,
+.z-editor .ql-snow.ql-toolbar .ql-picker-label.ql-active .ql-stroke,
+.z-editor .ql-snow.ql-toolbar .ql-picker-item:hover .ql-stroke,
+.z-editor .ql-snow.ql-toolbar .ql-picker-item.ql-selected .ql-stroke {
+  stroke: currentColor;
+}
+.z-editor .ql-snow.ql-toolbar button:hover .ql-fill,
+.z-editor .ql-snow.ql-toolbar button:focus .ql-fill,
+.z-editor .ql-snow.ql-toolbar button.ql-active .ql-fill,
+.z-editor .ql-snow.ql-toolbar button:hover:not(.ql-active) .ql-fill,
+.z-editor .ql-snow.ql-toolbar .ql-picker-label:hover .ql-fill,
+.z-editor .ql-snow.ql-toolbar .ql-picker-label.ql-active .ql-fill {
+  fill: currentColor;
+}
+.z-editor .ql-snow.ql-toolbar button:hover:not(.ql-active) {
+  color: var(--ink);
+}
+
+/* Pickers (heading, colour, highlight). */
+.z-editor .ql-snow .ql-picker {
+  color: var(--ink-2);
+  height: 32px;
+  font-size: 13px;
+  float: none;
+}
+.z-editor .ql-snow .ql-picker:not(.ql-color-picker):not(.ql-icon-picker) {
+  width: 112px;
+}
+.z-editor .ql-snow .ql-picker-label {
+  display: inline-flex;
+  align-items: center;
+  border: 0 !important;
+  border-radius: 8px;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.z-editor .ql-snow .ql-picker-label:hover,
+.z-editor .ql-snow .ql-picker.ql-expanded .ql-picker-label {
+  background: var(--surface-3);
+  color: var(--ink);
+}
+.z-editor .ql-snow .ql-color-picker,
+.z-editor .ql-snow .ql-icon-picker {
+  width: 32px;
+}
+.z-editor .ql-snow .ql-color-picker .ql-picker-label,
+.z-editor .ql-snow .ql-icon-picker .ql-picker-label {
+  padding: 7px;
+  justify-content: center;
+}
+.z-editor .ql-snow .ql-color-picker .ql-picker-label svg {
+  width: 18px;
+  height: 18px;
+}
+.z-editor .ql-snow .ql-picker-options {
+  background: var(--surface);
+  border: 0 !important;
+  border-radius: 12px;
+  box-shadow: var(--shadow-pop);
+  padding: 6px;
+  margin-top: 6px !important;
+}
+.z-editor .ql-snow .ql-picker-options .ql-picker-item {
+  color: var(--ink-2);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+.z-editor .ql-snow .ql-picker-options .ql-picker-item:hover,
+.z-editor .ql-snow .ql-picker-options .ql-picker-item.ql-selected {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.z-editor .ql-snow .ql-color-picker .ql-picker-options {
+  width: 176px;
+  padding: 8px;
+}
+.z-editor .ql-snow .ql-color-picker .ql-picker-item {
+  width: 18px;
+  height: 18px;
+  margin: 2px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid var(--line-strong);
+}
+.z-editor .ql-snow .ql-color-picker .ql-picker-item:hover {
+  border-color: var(--ink);
+}
+.z-editor .ql-snow .ql-picker.ql-header .ql-picker-item[data-value='1']::before { font-size: 1.5em; }
+.z-editor .ql-snow .ql-picker.ql-header .ql-picker-item[data-value='2']::before { font-size: 1.3em; }
+.z-editor .ql-snow .ql-picker.ql-header .ql-picker-item[data-value='3']::before { font-size: 1.12em; }
+
+/* The emoji trigger is a React button portalled into the toolbar. */
+.z-editor .z-tool-emoji {
+  display: inline-flex;
+}
+
+/* ─── Writing surface ──────────────────────────────────────────────── */
+
+.z-editor .ql-container.ql-snow {
+  border: 0;
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+}
+.z-editor .ql-editor {
+  min-height: 420px;
+  padding: 24px 24px 48px;
+  color: var(--ink-2);
+  line-height: 1.75;
+  caret-color: var(--brand-bright);
+  tab-size: 4;
+}
+@media (max-width: 640px) {
+  .z-editor .ql-editor {
+    min-height: 320px;
+    padding: 18px 16px 40px;
+  }
+}
+.z-editor-focus .z-editor .ql-editor {
+  min-height: calc(100dvh - 160px);
+}
+.z-editor .ql-editor:focus-visible {
+  outline: none;
+}
+.z-editor .ql-editor.ql-blank::before {
+  color: var(--ink-3);
+  font-style: normal;
+  left: 24px;
+  right: 24px;
+}
+@media (max-width: 640px) {
+  .z-editor .ql-editor.ql-blank::before {
+    left: 16px;
+    right: 16px;
+  }
+}
+.z-editor .ql-editor > * + * {
+  margin-top: 0.9em;
+}
+.z-editor .ql-editor p,
+.z-editor .ql-editor li {
+  color: var(--ink-2);
+}
+.z-editor .ql-editor strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.z-editor .ql-editor h1,
+.z-editor .ql-editor h2 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  color: var(--ink);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  margin-top: 1.4em;
+}
+.z-editor .ql-editor h1 { font-size: 2.4rem; }
+.z-editor .ql-editor h2 { font-size: 2rem; }
+.z-editor .ql-editor h3 {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 1.125rem;
+  margin-top: 1.4em;
+}
+.z-editor .ql-editor a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--brand-bright) 60%, transparent);
+  text-underline-offset: 3px;
+}
+.z-editor .ql-editor blockquote {
+  border-left: 2px solid var(--brand-bright);
+  padding-left: 1.1rem;
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  line-height: 1.35;
+}
+.z-editor .ql-editor code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.1em 0.35em;
+  color: var(--ink);
+}
+.z-editor .ql-snow .ql-editor .ql-code-block-container {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.65;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.9rem 1.1rem;
+  overflow-x: auto;
+}
+.z-editor .ql-editor li > .ql-ui::before {
+  color: var(--ink-3);
+}
+.z-editor .ql-editor img {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  max-width: 100%;
+  height: auto;
+}
+.z-editor .ql-editor hr {
+  border: 0;
+  border-top: 1px solid var(--line-strong);
+  margin: 1.8em 0;
+  cursor: default;
+}
+
+/* Table embed: a non-editable block; click it to edit. */
+.z-editor .ql-editor .ql-table-embed {
+  cursor: pointer;
+  border-radius: 12px;
+  outline: 1px dashed transparent;
+  outline-offset: 4px;
+  transition: outline-color 120ms ease;
+}
+.z-editor .ql-editor .ql-table-embed:hover {
+  outline-color: var(--brand-bright);
+}
+.z-editor .ql-editor .table-scroll,
+.z-preview .table-scroll {
+  overflow-x: auto;
+}
+.z-editor .ql-editor table,
+.z-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.z-editor .ql-editor th,
+.z-editor .ql-editor td,
+.z-preview th,
+.z-preview td {
+  border: 1px solid var(--line-strong);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+  min-width: 60px;
+}
+.z-editor .ql-editor th,
+.z-preview th {
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ─── Link tooltip ─────────────────────────────────────────────────── */
+
+.z-editor .ql-snow .ql-tooltip {
+  z-index: 10;
+  background: var(--surface);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: var(--shadow-pop);
+  color: var(--ink-2);
+  padding: 8px 12px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.z-editor .ql-snow .ql-tooltip input[type='text'] {
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  height: 30px;
+  padding: 0 8px;
+  font-size: 14px;
+  outline: none;
+}
+.z-editor .ql-snow .ql-tooltip input[type='text']:focus {
+  border-color: var(--brand-bright);
+}
+.z-editor .ql-snow .ql-tooltip a.ql-preview {
+  color: var(--signal);
+  max-width: 220px;
+}
+.z-editor .ql-snow .ql-tooltip a.ql-action::after,
+.z-editor .ql-snow .ql-tooltip a.ql-remove::before {
+  color: var(--ink);
+}
+.z-editor .ql-snow .ql-tooltip::before {
+  color: var(--ink-3);
+}
+
+/* ─── Preview body ─────────────────────────────────────────────────── */
+
+.z-preview ol li[data-list='bullet'] {
+  list-style: disc;
+}
+.z-preview img {
+  max-width: 100%;
+  height: auto;
+}
+.z-preview .ql-table-embed {
+  margin: 1.25em 0;
+}
+
+/* ─── Diff ─────────────────────────────────────────────────────────── */
+
+.z-diff {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.z-diff > div {
+  display: grid;
+  grid-template-columns: 1.4em minmax(0, 1fr);
+  padding: 0 10px;
+}
+.z-diff .add {
+  background: rgb(60 207 145 / 0.12);
+  color: #a9ecc9;
+}
+.z-diff .remove {
+  background: rgb(242 85 90 / 0.12);
+  color: #ffb1b4;
+}
+.z-diff .skip {
+  color: var(--ink-3);
+}
+.z-diff .equal {
+  color: var(--ink-2);
+}

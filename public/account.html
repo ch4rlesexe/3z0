@@ -1,0 +1,1704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+
+    <title>Account Settings - 3Z0</title>
+    <meta name="description" content="Manage your account settings and profile information on 3Z0.">
+    <meta name="keywords" content="account, settings, profile, user">
+    <meta name="author" content="3Z0 Team">
+
+
+    <link rel="icon" type="image/png" href="/assets/nobg.png">
+
+    <link rel="stylesheet" href="/style.css?v=1.2.3">
+    <link rel="stylesheet" href="/account.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <script>
+        // Prevent flash by applying theme immediately
+        (function() {
+            const theme = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+</head>
+<body>
+
+    <div id="navbar-container"></div>
+
+
+    <main class="main-content">
+        <div class="container">
+            <div class="account-settings-container">
+
+                <div class="account-header">
+                    <div class="header-content">
+                        <div class="header-icon">
+                            <i class="fas fa-user-cog"></i>
+                        </div>
+                        <div class="header-text">
+                            <h1>Account Settings</h1>
+                            <p>Manage your profile, security, and preferences</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="account-layout">
+
+                    <div class="account-sidebar">
+                        <nav class="settings-nav">
+                            <a href="#profile" class="nav-item active" data-section="profile">
+                                <i class="fas fa-user"></i>
+                                <span>Profile</span>
+                            </a>
+                            <a href="#security" class="nav-item" data-section="security">
+                                <i class="fas fa-shield-alt"></i>
+                                <span>Security</span>
+                            </a>
+                            <a href="#social" class="nav-item" data-section="social">
+                                <i class="fas fa-share-alt"></i>
+                                <span>Social Links</span>
+                            </a>
+                            <a href="#contributor" class="nav-item" data-section="contributor">
+                                <i class="fas fa-pen-nib"></i>
+                                <span>Contributor Access</span>
+                            </a>
+                            <a href="#messages" class="nav-item" data-section="messages">
+                                <i class="fas fa-envelope"></i>
+                                <span>Messages</span>
+                            </a>
+                            <a href="#ignored" class="nav-item" data-section="ignored">
+                                <i class="fas fa-user-slash"></i>
+                                <span>Ignored Users</span>
+                            </a>
+                            <a href="#danger" class="nav-item" data-section="danger">
+                                <i class="fas fa-exclamation-triangle"></i>
+                                <span>Danger Zone</span>
+                            </a>
+                        </nav>
+                    </div>
+
+
+                    <div class="account-main">
+
+                        <div id="profile" class="settings-section active">
+                            <div class="section-header">
+                                <h2>Profile Information</h2>
+                                <p>Update your personal information and profile details</p>
+                            </div>
+
+                            <div class="profile-images-section">
+                                <div class="image-upload-card">
+                                    <div class="image-preview" id="avatarPreview">
+                                        <i class="fas fa-user"></i>
+                                    </div>
+                                    <div class="upload-info">
+                                        <h3>Profile Picture</h3>
+                                        <p>Upload a profile picture to personalize your account</p>
+                                        <button class="btn btn-outline" id="changeAvatarBtn">
+                                            <i class="fas fa-camera"></i> Change Picture
+                                        </button>
+                                    </div>
+                                    <input type="file" id="avatarInput" accept="image/*" class="d-none">
+                                </div>
+
+                                <div class="image-upload-card">
+                                    <div class="image-preview banner" id="bannerPreview">
+                                        <i class="fas fa-image"></i>
+                                    </div>
+                                    <div class="upload-info">
+                                        <h3>Banner Image</h3>
+                                        <p>Add a banner image to your profile</p>
+                                        <button class="btn btn-outline" id="changeBannerBtn">
+                                            <i class="fas fa-camera"></i> Change Banner
+                                        </button>
+                                    </div>
+                                    <input type="file" id="bannerInput" accept="image/*" class="d-none">
+                                </div>
+                            </div>
+
+                            <form id="basicInfoForm" class="settings-form">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label for="username">Username *</label>
+                                        <input type="text" id="username" name="username" required>
+                                        <small>This is your unique identifier on the site</small>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="displayName">Display Name *</label>
+                                        <input type="text" id="displayName" name="display_name" required>
+                                        <small>This is the name others will see</small>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="firstName">First Name</label>
+                                        <input type="text" id="firstName" name="first_name">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="lastName">Last Name</label>
+                                        <input type="text" id="lastName" name="last_name">
+                                    </div>
+                                    <div class="form-group full-width">
+                                        <label for="currentEmail">Email Address</label>
+                                        <input type="email" id="currentEmail" readonly disabled>
+                                        <small>Your verified email. Use the section below to change it.</small>
+                                    </div>
+                                    <div class="form-group full-width" id="emailChangePanel">
+                                        <h3 class="m-b-8 m-t-0">Change Email</h3>
+                                        <p class="text-muted m-b-12">We'll send a 6-digit verification code to your new address. Your current email stays active until you confirm. Check your spam or junk folder if the code doesn't arrive.</p>
+                                        <div class="form-grid">
+                                            <div class="form-group">
+                                                <label for="newEmail">New Email Address</label>
+                                                <input type="email" id="newEmail" autocomplete="email" placeholder="you@example.com">
+                                            </div>
+                                            <div class="form-group">
+                                                <label for="emailChangeCode">Verification Code</label>
+                                                <input type="text" id="emailChangeCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" disabled>
+                                                <small id="emailChangeHint">Request a code after entering your new email.</small>
+                                            </div>
+                                        </div>
+                                        <div class="form-actions m-t-8">
+                                            <button type="button" class="btn btn-outline" id="requestEmailCodeBtn">
+                                                <i class="fas fa-envelope"></i> Send Verification Code
+                                            </button>
+                                            <button type="button" class="btn btn-primary d-none" id="confirmEmailChangeBtn">
+                                                <i class="fas fa-check"></i> Confirm New Email
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="form-group full-width">
+                                        <label for="bio">Bio</label>
+                                        <textarea id="bio" name="bio" rows="4" maxlength="500" placeholder="Tell us about yourself..."></textarea>
+                                        <small id="bioCharCount">0/500 characters</small>
+                                    </div>
+                                </div>
+
+                                <div class="form-actions">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-save"></i> Save Changes
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+
+                        <div id="security" class="settings-section">
+                            <div class="section-header">
+                                <h2>Security Settings</h2>
+                                <p>Manage your password and account security</p>
+                            </div>
+
+                            <form id="passwordForm" class="settings-form">
+                                <div class="form-grid">
+                                    <div class="form-group full-width">
+                                        <label for="currentPassword">Current Password *</label>
+                                        <input type="password" id="currentPassword" name="current_password" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="newPassword">New Password *</label>
+                                        <input type="password" id="newPassword" name="new_password" required>
+                                        <small>Minimum 8 characters</small>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="confirmPassword">Confirm New Password *</label>
+                                        <input type="password" id="confirmPassword" name="confirm_password" required>
+                                    </div>
+                                </div>
+
+                                <div class="form-actions">
+                                    <button type="submit" class="btn btn-warning">
+                                        <i class="fas fa-key"></i> Change Password
+                                    </button>
+                                </div>
+                            </form>
+
+                            <hr class="m-32-0 b-none b-t-1-white-1">
+
+
+                            <div id="twofa-block" class="settings-form">
+                                <h3 class="m-b-8"><i class="fas fa-shield-alt"></i> Two-Factor Authentication (2FA / MFA)</h3>
+                                <p id="twofa-description" class="text-muted m-b-16">
+                                    Multi-factor authentication (MFA) adds a second step after your password. Use any
+                                    TOTP authenticator app (Google Authenticator, Authy, 1Password, Bitwarden, etc.).
+                                    If MFA is enabled on your account, Google/GitHub sign-in is disabled until you turn MFA off.
+                                </p>
+
+                                <div id="twofa-status" class="p-16 br-8 bg-muted m-b-16">
+                                    <span class="twofa-badge">Loading…</span>
+                                </div>
+
+                                <div id="twofa-enforcement-notice" class="p-10-14 b-l-3-warning bg-warning-008 m-b-16 d-none">
+                                    <strong>Required:</strong> Your administrator has enforced two-factor authentication for this account.
+                                </div>
+
+                                <div id="twofa-actions">
+                                    <button type="button" id="twofa-enable-btn" class="btn btn-primary">
+                                        <i class="fas fa-plus"></i> Set up MFA (authenticator)
+                                    </button>
+                                    <button type="button" id="twofa-disable-btn" class="btn btn-danger d-none">
+                                        <i class="fas fa-times"></i> Disable 2FA
+                                    </button>
+                                    <button type="button" id="twofa-regen-btn" class="btn btn-secondary d-none">
+                                        <i class="fas fa-key"></i> Regenerate Backup Codes
+                                    </button>
+                                </div>
+
+
+                                <div id="twofa-setup" class="d-none m-t-20 p-20 b-1-white-1 br-8">
+                                    <h4>Step 1 — Scan this QR code</h4>
+                                    <p class="text-muted">Or enter the secret manually if you can't scan.</p>
+                                    <div id="twofa-qr-container" class="bg-white p-12 d-inline-block br-6"></div>
+                                    <p class="m-t-12"><strong>Secret:</strong> <code id="twofa-secret" class="us-all"></code></p>
+                                    <h4 class="m-t-20">Step 2 — Enter the 6-digit code from your app</h4>
+                                    <div class="form-group">
+                                        <input type="text" id="twofa-verify-code" inputmode="numeric"
+                                               autocomplete="one-time-code" maxlength="6"
+                                               placeholder="123456" class="w-200-max">
+                                    </div>
+                                    <button type="button" id="twofa-verify-btn" class="btn btn-success">
+                                        <i class="fas fa-check"></i> Verify &amp; Enable
+                                    </button>
+                                    <button type="button" id="twofa-cancel-btn" class="btn btn-secondary">Cancel</button>
+                                </div>
+
+
+                                <div id="twofa-backup-codes" class="d-none m-t-20 p-20 b-1-warning br-8 bg-warning-005">
+                                    <h4 class="m-t-0"><i class="fas fa-exclamation-triangle"></i> Save these backup codes</h4>
+                                    <p>Each code can be used once if you lose access to your authenticator. Store them somewhere safe — we won't show them again.</p>
+                                    <pre id="twofa-backup-list" class="bg-muted p-12 br-6 fs-1-1 lh-1-8"></pre>
+                                    <button type="button" id="twofa-copy-backup" class="btn btn-secondary">
+                                        <i class="fas fa-copy"></i> Copy to clipboard
+                                    </button>
+                                    <button type="button" id="twofa-dismiss-backup" class="btn btn-primary">
+                                        I've saved them — continue
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+
+                        <div id="social" class="settings-section">
+                            <div class="section-header">
+                                <h2>Social Links</h2>
+                                <p>Connect your social media accounts and add custom links</p>
+                            </div>
+
+                            <form id="socialForm" class="settings-form">
+                                <div class="form-group">
+                                    <h3>Popular Platforms</h3>
+                                    <div class="form-grid social-links-grid">
+                                        <div class="form-group">
+                                            <label for="twitter">
+                                                <i class="fab fa-twitter"></i> Twitter
+                                            </label>
+                                            <input type="url" id="twitter" name="twitter" placeholder="https://twitter.com/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="github">
+                                                <i class="fab fa-github"></i> GitHub
+                                            </label>
+                                            <input type="url" id="github" name="github" placeholder="https://github.com/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="linkedin">
+                                                <i class="fab fa-linkedin"></i> LinkedIn
+                                            </label>
+                                            <input type="url" id="linkedin" name="linkedin" placeholder="https://linkedin.com/in/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="instagram">
+                                                <i class="fab fa-instagram"></i> Instagram
+                                            </label>
+                                            <input type="url" id="instagram" name="instagram" placeholder="https://instagram.com/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="facebook">
+                                                <i class="fab fa-facebook"></i> Facebook
+                                            </label>
+                                            <input type="url" id="facebook" name="facebook" placeholder="https://facebook.com/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="youtube">
+                                                <i class="fab fa-youtube"></i> YouTube
+                                            </label>
+                                            <input type="url" id="youtube" name="youtube" placeholder="https://youtube.com/@username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="tiktok">
+                                                <i class="fab fa-tiktok"></i> TikTok
+                                            </label>
+                                            <input type="url" id="tiktok" name="tiktok" placeholder="https://tiktok.com/@username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="discord">
+                                                <i class="fab fa-discord"></i> Discord
+                                            </label>
+                                            <input type="url" id="discord" name="discord" placeholder="https://discord.gg/server">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="twitch">
+                                                <i class="fab fa-twitch"></i> Twitch
+                                            </label>
+                                            <input type="url" id="twitch" name="twitch" placeholder="https://twitch.tv/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="reddit">
+                                                <i class="fab fa-reddit"></i> Reddit
+                                            </label>
+                                            <input type="url" id="reddit" name="reddit" placeholder="https://reddit.com/u/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="snapchat">
+                                                <i class="fab fa-snapchat"></i> Snapchat
+                                            </label>
+                                            <input type="url" id="snapchat" name="snapchat" placeholder="https://snapchat.com/add/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="pinterest">
+                                                <i class="fab fa-pinterest"></i> Pinterest
+                                            </label>
+                                            <input type="url" id="pinterest" name="pinterest" placeholder="https://pinterest.com/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="telegram">
+                                                <i class="fab fa-telegram"></i> Telegram
+                                            </label>
+                                            <input type="url" id="telegram" name="telegram" placeholder="https://t.me/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="whatsapp">
+                                                <i class="fab fa-whatsapp"></i> WhatsApp
+                                            </label>
+                                            <input type="url" id="whatsapp" name="whatsapp" placeholder="https://wa.me/phonenumber">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="spotify">
+                                                <i class="fab fa-spotify"></i> Spotify
+                                            </label>
+                                            <input type="url" id="spotify" name="spotify" placeholder="https://open.spotify.com/user/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="steam">
+                                                <i class="fab fa-steam"></i> Steam
+                                            </label>
+                                            <input type="url" id="steam" name="steam" placeholder="https://steamcommunity.com/id/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="medium">
+                                                <i class="fab fa-medium"></i> Medium
+                                            </label>
+                                            <input type="url" id="medium" name="medium" placeholder="https://medium.com/@username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="devto">
+                                                <i class="fab fa-dev"></i> Dev.to
+                                            </label>
+                                            <input type="url" id="devto" name="devto" placeholder="https://dev.to/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="codepen">
+                                                <i class="fab fa-codepen"></i> CodePen
+                                            </label>
+                                            <input type="url" id="codepen" name="codepen" placeholder="https://codepen.io/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="stackoverflow">
+                                                <i class="fab fa-stack-overflow"></i> Stack Overflow
+                                            </label>
+                                            <input type="url" id="stackoverflow" name="stackoverflow" placeholder="https://stackoverflow.com/users/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="behance">
+                                                <i class="fab fa-behance"></i> Behance
+                                            </label>
+                                            <input type="url" id="behance" name="behance" placeholder="https://behance.net/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="dribbble">
+                                                <i class="fab fa-dribbble"></i> Dribbble
+                                            </label>
+                                            <input type="url" id="dribbble" name="dribbble" placeholder="https://dribbble.com/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="figma">
+                                                <i class="fab fa-figma"></i> Figma
+                                            </label>
+                                            <input type="url" id="figma" name="figma" placeholder="https://figma.com/@username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="website">
+                                                <i class="fas fa-globe"></i> Website
+                                            </label>
+                                            <input type="url" id="website" name="website" placeholder="https://yourwebsite.com">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="blog">
+                                                <i class="fas fa-blog"></i> Blog
+                                            </label>
+                                            <input type="url" id="blog" name="blog" placeholder="https://yourblog.com">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <h3>Custom Links</h3>
+                                    <div id="customLinksContainer">
+                                        <div class="custom-link-item">
+                                            <input type="text" name="custom_link_1_title" placeholder="Link Title" class="custom-link-title">
+                                            <input type="url" name="custom_link_1_url" placeholder="https://example.com" class="custom-link-url">
+                                            <button type="button" class="btn btn-sm btn-outline remove-custom-link" data-action="call-this" data-target="window" data-method="removeCustomLink">Remove</button>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-outline" data-action="call" data-target="window" data-method="addCustomLink">
+                                        <i class="fas fa-plus"></i> Add Custom Link
+                                    </button>
+                                </div>
+
+                                <div class="form-actions">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-save"></i> Save Social Links
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+
+                        <div id="contributor" class="settings-section">
+                            <div class="section-header">
+                                <h2>Contributor Access</h2>
+                                <p>Apply to write on 3Z0, or redeem an invite code from the team.</p>
+                            </div>
+
+                            <div class="contributor-access-card">
+                                <div class="contributor-access-copy">
+                                    <h3>Want to publish?</h3>
+                                    <p>Tell us about your writing, code, design, or moderation interest. Staff review applications in the message center.</p>
+                                </div>
+                                <a href="/contact?category=contributor" class="btn btn-outline">
+                                    <i class="fas fa-paper-plane"></i> Apply to contribute
+                                </a>
+                            </div>
+
+                            <form id="contributorCodeForm" class="settings-form m-t-125">
+                                <div class="form-grid">
+                                    <div class="form-group full-width">
+                                        <label for="contributorCode">Contributor Invite Code</label>
+                                        <input type="text" id="contributorCode" name="contributor_code" placeholder="Enter your invite code" required>
+                                        <small>Already approved? Paste the one-time code from your email or ticket reply.</small>
+                                    </div>
+                                </div>
+
+                                <div class="form-actions">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-pen-nib"></i> Redeem Code
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+
+                        <div id="messages" class="settings-section">
+                            <div class="section-header">
+                                <h2>Message Center</h2>
+                                <p>View and manage your contact tickets and support correspondence.</p>
+                            </div>
+
+                            <div id="ticketListContainer">
+                                <div class="loading-state">
+                                    <i class="fas fa-spinner fa-spin"></i> Loading tickets...
+                                </div>
+                            </div>
+
+                            <div id="ticketDetailView" class="hidden">
+                                <button type="button" class="btn btn-sm btn-outline mb-4" data-action="call" data-target="messageCenter" data-method="backToList">
+                                    <i class="fas fa-arrow-left"></i> Back to Tickets
+                                </button>
+                                <div class="ticket-header-display mb-4">
+                                    <h3 id="detailSubject"></h3>
+                                    <span id="detailStatus" class="badge"></span>
+                                    <small id="detailDate" class="text-muted"></small>
+                                </div>
+                                <div id="ticketHistory" class="ticket-history mb-4"></div>
+                                <div id="replyArea" class="ticket-reply-box">
+                                    <textarea id="replyMessage" placeholder="Type your reply here..." rows="4" class="form-control mb-2"></textarea>
+                                    <button class="btn btn-primary" id="submitTicketReply">
+                                        <i class="fas fa-paper-plane"></i> Send Reply
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+
+                        <div id="ignored" class="settings-section">
+                            <div class="section-header">
+                                <h2>Ignored Users</h2>
+                                <p>Ignored users are hidden from you across walls, comments, reactions, and notifications, and cannot interact with you. Remove anyone from this list at any time. (Staff account mutes are separate moderation actions.)</p>
+                            </div>
+
+                            <div id="ignoredListContainer">
+                                <div class="loading-state">
+                                    <i class="fas fa-spinner fa-spin"></i> Loading ignored users...
+                                </div>
+                            </div>
+                        </div>
+
+
+                        <div id="danger" class="settings-section">
+                            <div class="section-header">
+                                <h2>Danger Zone</h2>
+                                <p>Irreversible and destructive actions</p>
+                            </div>
+
+                            <div class="danger-zone">
+                                <div class="danger-card m-b-32">
+                                    <div class="danger-content">
+                                        <div class="danger-icon text-warning">
+                                            <i class="fas fa-user-slash"></i>
+                                        </div>
+                                        <div class="danger-info">
+                                            <h3>Disable Account</h3>
+                                            <p>Temporarily disable your account. Your profile will be hidden. You can reactivate it within 90 days via email.</p>
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-warning" id="disableAccountBtn">
+                                        <i class="fas fa-user-slash"></i> Disable Account
+                                    </button>
+                                </div>
+                                <div class="danger-card">
+                                    <div class="danger-content">
+                                        <div class="danger-icon">
+                                            <i class="fas fa-trash"></i>
+                                        </div>
+                                        <div class="danger-info">
+                                            <h3>Delete Account</h3>
+                                            <p>Permanently delete your account and all associated data. This action cannot be undone.</p>
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-danger" id="deleteAccountBtn">
+                                        <i class="fas fa-trash"></i> Delete Account
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+
+    <div id="footer-container"></div>
+
+    <script src="/js/theme.js"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/js/cookie-consent.js"></script>
+    <script src="/js/delegated-actions.js"></script>
+    <script src="/js/analytics.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/layout.js"></script>
+    <script src="/js/notifications-loader.js?v=1.2.3" defer></script>
+    <script src="/js/notifications-toast.js"></script>
+    <script src="/js/main.js"></script>
+    <script src="/js/announcements-banner.js"></script>
+    <script src="/js/message-center.js"></script>
+    <script>
+    // Account settings management
+    class AccountManager {
+        constructor() {
+            this.init();
+        }
+
+        async init() {
+            await this.loadAccountData();
+            this.setupEventListeners();
+            this.setupNavigation();
+        }
+
+        setupNavigation() {
+            const navItems = document.querySelectorAll('.nav-item');
+            const sections = document.querySelectorAll('.settings-section');
+
+            const activateSection = (targetSection, { updateHash = false } = {}) => {
+                if (!targetSection) return;
+
+                navItems.forEach(nav => {
+                    nav.classList.toggle('active', nav.getAttribute('data-section') === targetSection);
+                });
+                sections.forEach(section => {
+                    section.classList.toggle('active', section.id === targetSection);
+                });
+
+                if (updateHash) {
+                    history.replaceState(null, '', `#${targetSection}`);
+                }
+
+                if (targetSection === 'messages' && window.messageCenter) {
+                    window.messageCenter.loadTickets();
+                }
+                if (targetSection === 'ignored' || targetSection === 'muted') {
+                    if (targetSection === 'muted') {
+                        activateSection('ignored', { updateHash: true });
+                        return;
+                    }
+                    this.loadIgnoredUsers();
+                }
+            };
+
+            navItems.forEach(item => {
+                item.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    activateSection(item.getAttribute('data-section'), { updateHash: true });
+                });
+            });
+
+            const initialRaw = (window.location.hash || '').replace(/^#/, '') || 'profile';
+            const initial = initialRaw === 'muted' ? 'ignored' : initialRaw;
+            if (document.getElementById(initial)) {
+                activateSection(initial, { updateHash: initial !== initialRaw });
+            }
+        }
+
+        async loadIgnoredUsers() {
+            const container = document.getElementById('ignoredListContainer');
+            if (!container) return;
+            container.innerHTML = '<div class="loading-state"><i class="fas fa-spinner fa-spin"></i> Loading ignored users...</div>';
+            try {
+                const res = await fetch('/api/ignore', {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin'
+                });
+                if (!res.ok) {
+                    container.innerHTML = '<div class="empty-state text-center p-8 text-muted"><p>Could not load ignored users.</p></div>';
+                    return;
+                }
+                const data = await res.json();
+                const ignored = (data && data.ignored) || [];
+                this.renderIgnoredUsers(ignored);
+            } catch (e) {
+                container.innerHTML = '<div class="empty-state text-center p-8 text-muted"><p>Could not load ignored users.</p></div>';
+            }
+        }
+
+        renderIgnoredUsers(ignored) {
+            const container = document.getElementById('ignoredListContainer');
+            if (!container) return;
+            container.textContent = '';
+
+            if (!ignored.length) {
+                const empty = document.createElement('div');
+                empty.className = 'empty-state text-center p-8 text-muted';
+                empty.innerHTML = '<i class="fas fa-user-slash fa-2x"></i><p class="mt-2">You haven\'t ignored anyone.</p>';
+                container.appendChild(empty);
+                return;
+            }
+
+            const normalizePic = (pic) => {
+                if (!pic || typeof pic !== 'string') return '/assets/default-avatar.svg';
+                if (/^https?:\/\//i.test(pic) || pic.startsWith('/')) return pic;
+                return '/' + pic;
+            };
+
+            const list = document.createElement('div');
+            list.className = 'ignored-user-list';
+
+            ignored.forEach((u) => {
+                const row = document.createElement('div');
+                row.className = 'ignored-user-row';
+
+                const left = document.createElement('div');
+                left.className = 'ignored-user-info';
+
+                const img = document.createElement('img');
+                img.className = 'ignored-user-avatar';
+                img.src = normalizePic(u.profile_picture);
+                img.alt = '';
+                img.setAttribute('onerror', "handleImageError(this, '/assets/default-avatar.svg')");
+
+                const meta = document.createElement('div');
+                const nameEl = document.createElement('a');
+                nameEl.className = 'ignored-user-name';
+                nameEl.href = '/user/' + encodeURIComponent(u.username);
+                nameEl.textContent = u.display_name || u.username;
+                const handleEl = document.createElement('div');
+                handleEl.className = 'ignored-user-handle text-muted';
+                handleEl.textContent = '@' + u.username;
+                meta.appendChild(nameEl);
+                meta.appendChild(handleEl);
+
+                left.appendChild(img);
+                left.appendChild(meta);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn btn-outline btn-sm';
+                btn.innerHTML = '<i class="fas fa-user-check"></i> Unignore';
+                btn.addEventListener('click', () => this.unignoreUser(u.username, btn));
+
+                row.appendChild(left);
+                row.appendChild(btn);
+                list.appendChild(row);
+            });
+
+            container.appendChild(list);
+        }
+
+        async unignoreUser(username, btn) {
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch('/api/ignore/' + encodeURIComponent(username), {
+                    method: 'DELETE',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin'
+                });
+                if (res.ok) {
+                    if (window.toast) window.toast.success('User unignored.');
+                    this.loadIgnoredUsers();
+                } else {
+                    if (btn) btn.disabled = false;
+                    if (window.toast) window.toast.error('Could not unignore user.');
+                }
+            } catch (e) {
+                if (btn) btn.disabled = false;
+                if (window.toast) window.toast.error('Could not unignore user.');
+            }
+        }
+
+        async loadAccountData() {
+            try {
+                const response = await fetch('/api/users/profile', {
+                    credentials: 'same-origin'
+                });
+
+                if (response.ok) {
+                    const account = await response.json();
+                    this.populateForms(account);
+                } else {
+                    console.error('Failed to load account data');
+                }
+            } catch (error) {
+                console.error('Error loading account data:', error);
+            }
+        }
+
+        populateForms(account) {
+            // Basic info
+            document.getElementById('username').value = account.username || '';
+            document.getElementById('displayName').value = account.display_name || '';
+            document.getElementById('firstName').value = account.first_name || '';
+            document.getElementById('lastName').value = account.last_name || '';
+            document.getElementById('currentEmail').value = account.email || '';
+            document.getElementById('bio').value = account.bio || '';
+            this.updateBioCharCount();
+
+            const newEmailInput = document.getElementById('newEmail');
+            const codeInput = document.getElementById('emailChangeCode');
+            const confirmBtn = document.getElementById('confirmEmailChangeBtn');
+            const hint = document.getElementById('emailChangeHint');
+            if (account.pending_email) {
+                newEmailInput.value = account.pending_email;
+                codeInput.disabled = false;
+                confirmBtn.classList.remove('d-none');
+                if (hint) hint.textContent = `Code sent to ${account.pending_email}. Enter it above to confirm.`;
+            } else {
+                if (!newEmailInput.dataset.userEditing) {
+                    newEmailInput.value = '';
+                }
+                codeInput.value = '';
+                codeInput.disabled = true;
+                confirmBtn.classList.add('d-none');
+                if (hint) hint.textContent = 'Request a code after entering your new email.';
+            }
+
+            // Social links
+            const socialLinks = account.social_links || {};
+            document.getElementById('twitter').value = socialLinks.twitter || '';
+            document.getElementById('github').value = socialLinks.github || '';
+            document.getElementById('linkedin').value = socialLinks.linkedin || '';
+            document.getElementById('instagram').value = socialLinks.instagram || '';
+            document.getElementById('facebook').value = socialLinks.facebook || '';
+            document.getElementById('youtube').value = socialLinks.youtube || '';
+            document.getElementById('tiktok').value = socialLinks.tiktok || '';
+            document.getElementById('discord').value = socialLinks.discord || '';
+            document.getElementById('twitch').value = socialLinks.twitch || '';
+            document.getElementById('reddit').value = socialLinks.reddit || '';
+            document.getElementById('snapchat').value = socialLinks.snapchat || '';
+            document.getElementById('pinterest').value = socialLinks.pinterest || '';
+            document.getElementById('telegram').value = socialLinks.telegram || '';
+            document.getElementById('whatsapp').value = socialLinks.whatsapp || '';
+            document.getElementById('spotify').value = socialLinks.spotify || '';
+            document.getElementById('steam').value = socialLinks.steam || '';
+            document.getElementById('medium').value = socialLinks.medium || '';
+            document.getElementById('devto').value = socialLinks.devto || '';
+            document.getElementById('codepen').value = socialLinks.codepen || '';
+            document.getElementById('stackoverflow').value = socialLinks.stackoverflow || '';
+            document.getElementById('behance').value = socialLinks.behance || '';
+            document.getElementById('dribbble').value = socialLinks.dribbble || '';
+            document.getElementById('figma').value = socialLinks.figma || '';
+            document.getElementById('website').value = socialLinks.website || '';
+            document.getElementById('blog').value = socialLinks.blog || '';
+
+            // Load custom links
+            loadCustomLinks(socialLinks);
+
+            // Images
+            this.updateImagePreview('avatarPreview', account.profile_picture, 'avatar');
+            this.updateImagePreview('bannerPreview', account.banner_image, 'banner');
+        }
+
+        updateImagePreview(previewId, imageUrl, type) {
+            const preview = document.getElementById(previewId);
+            if (!preview) return;
+            preview.textContent = '';
+            const safe = (imageUrl && typeof imageUrl === 'string' && (imageUrl.startsWith('/') || /^https?:\/\//i.test(imageUrl))) ? imageUrl : '';
+            if (safe) {
+                const img = document.createElement('img');
+                img.src = safe;
+                img.alt = type === 'avatar' ? 'Profile Avatar' : 'Banner Image';
+                preview.appendChild(img);
+            } else {
+                const icon = document.createElement('i');
+                icon.className = type === 'avatar' ? 'fas fa-user' : 'fas fa-image';
+                preview.appendChild(icon);
+            }
+        }
+
+        updateBioCharCount() {
+            const bioEl = document.getElementById('bio');
+            const counterEl = document.getElementById('bioCharCount');
+            if (!bioEl || !counterEl) return;
+            const len = bioEl.value.length;
+            counterEl.textContent = `${len}/500 characters`;
+        }
+
+        setupEventListeners() {
+            // Basic info form
+            document.getElementById('basicInfoForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                this.saveBasicInfo();
+            });
+
+            const bioEl = document.getElementById('bio');
+            if (bioEl) {
+                bioEl.addEventListener('input', () => this.updateBioCharCount());
+            }
+
+            const newEmailInput = document.getElementById('newEmail');
+            if (newEmailInput) {
+                newEmailInput.addEventListener('input', () => {
+                    newEmailInput.dataset.userEditing = '1';
+                });
+            }
+
+            const requestEmailCodeBtn = document.getElementById('requestEmailCodeBtn');
+            if (requestEmailCodeBtn) {
+                requestEmailCodeBtn.addEventListener('click', () => this.requestEmailChangeCode());
+            }
+
+            const confirmEmailChangeBtn = document.getElementById('confirmEmailChangeBtn');
+            if (confirmEmailChangeBtn) {
+                confirmEmailChangeBtn.addEventListener('click', () => this.confirmEmailChange());
+            }
+
+            // Social form
+            document.getElementById('socialForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                this.saveSocialLinks();
+            });
+
+            // Password form
+            document.getElementById('passwordForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                this.changePassword();
+            });
+
+            // Avatar upload
+            document.getElementById('changeAvatarBtn').addEventListener('click', () => {
+                document.getElementById('avatarInput').click();
+            });
+
+            document.getElementById('avatarInput').addEventListener('change', (e) => {
+                this.uploadImage(e.target.files[0], 'profile_picture', 'avatarPreview');
+            });
+
+            // Banner upload
+            document.getElementById('changeBannerBtn').addEventListener('click', () => {
+                document.getElementById('bannerInput').click();
+            });
+
+            document.getElementById('bannerInput').addEventListener('change', (e) => {
+                this.uploadImage(e.target.files[0], 'banner_image', 'bannerPreview');
+            });
+
+            // Disable account
+            document.getElementById('disableAccountBtn').addEventListener('click', () => {
+                this.disableAccount();
+            });
+
+            // Delete account
+            document.getElementById('deleteAccountBtn').addEventListener('click', () => {
+                this.deleteAccount();
+            });
+
+            // Contributor code redeem
+            const contributorForm = document.getElementById('contributorCodeForm');
+            if (contributorForm) {
+                contributorForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const codeInput = document.getElementById('contributorCode');
+                    const code = codeInput ? codeInput.value.trim() : '';
+                    if (!code) {
+                        this.showNotification('Please enter a code', 'error');
+                        return;
+                    }
+                    try {
+                        const response = await fetch('/api/users/redeem-contributor-code', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest'
+                            },
+                            credentials: 'same-origin',
+                            body: JSON.stringify({ code })
+                        });
+                        const data = await response.json();
+                        if (!response.ok) {
+                            this.showNotification(data.message || 'Could not redeem code', 'error');
+                            return;
+                        }
+                        this.showNotification(data.message || 'Contributor access granted!', 'success');
+                        contributorForm.reset();
+                    } catch (error) {
+                        console.error('Redeem contributor code error:', error);
+                        this.showNotification('Error redeeming contributor code', 'error');
+                    }
+                });
+            }
+        }
+
+        async saveBasicInfo() {
+            const formData = new FormData(document.getElementById('basicInfoForm'));
+            const data = Object.fromEntries(formData.entries());
+
+            try {
+                const response = await fetch('/api/users/profile', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify(data)
+                });
+
+                if (response.ok) {
+                    this.showNotification('Account settings updated successfully!', 'success');
+                    await this.loadAccountData();
+                } else {
+                    const error = await response.json();
+                    if (error.message && error.message.includes('can only be changed once every')) {
+                        this.showNotification(error.message, 'warning');
+                    } else if (error.emailChangeRequired) {
+                        this.showNotification(error.message || 'Use the Change Email section below to update your email.', 'warning');
+                    } else {
+                        this.showNotification(error.message || 'Failed to update basic information', 'error');
+                    }
+                }
+            } catch (error) {
+                console.error('Error saving basic info:', error);
+                this.showNotification('Error saving basic information', 'error');
+            }
+        }
+
+        async requestEmailChangeCode() {
+            const newEmail = (document.getElementById('newEmail')?.value || '').trim();
+            if (!newEmail) {
+                this.showNotification('Enter your new email address first.', 'warning');
+                return;
+            }
+
+            const btn = document.getElementById('requestEmailCodeBtn');
+            if (btn) btn.disabled = true;
+
+            try {
+                const response = await fetch('/api/users/email-change/request', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ new_email: newEmail })
+                });
+
+                const payload = await response.json().catch(() => ({}));
+                if (response.ok) {
+                    this.showNotification(payload.message || 'Verification code sent.', 'success');
+                    const codeInput = document.getElementById('emailChangeCode');
+                    const confirmBtn = document.getElementById('confirmEmailChangeBtn');
+                    const hint = document.getElementById('emailChangeHint');
+                    if (codeInput) {
+                        codeInput.disabled = false;
+                        codeInput.focus();
+                    }
+                    if (confirmBtn) confirmBtn.classList.remove('d-none');
+                    if (hint) hint.textContent = `Code sent to ${newEmail}. Enter it above to confirm.`;
+                    delete document.getElementById('newEmail')?.dataset.userEditing;
+                } else {
+                    const errMsg = payload.message
+                        || (Array.isArray(payload.errors) && payload.errors[0] && (payload.errors[0].msg || payload.errors[0].message))
+                        || 'Failed to send verification code.';
+                    this.showNotification(errMsg, 'error');
+                }
+            } catch (error) {
+                console.error('Email change request error:', error);
+                this.showNotification('Error sending verification code.', 'error');
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        async confirmEmailChange() {
+            const newEmail = (document.getElementById('newEmail')?.value || '').trim();
+            const code = (document.getElementById('emailChangeCode')?.value || '').trim();
+
+            if (!newEmail || !/^\d{6}$/.test(code)) {
+                this.showNotification('Enter your new email and the 6-digit verification code.', 'warning');
+                return;
+            }
+
+            const btn = document.getElementById('confirmEmailChangeBtn');
+            if (btn) btn.disabled = true;
+
+            try {
+                const response = await fetch('/api/users/email-change/confirm', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ new_email: newEmail, code })
+                });
+
+                const payload = await response.json().catch(() => ({}));
+                if (response.ok) {
+                    this.showNotification(payload.message || 'Email updated successfully!', 'success');
+                    document.getElementById('emailChangeCode').value = '';
+                    await this.loadAccountData();
+                } else {
+                    this.showNotification(payload.message || 'Invalid or expired verification code.', 'error');
+                }
+            } catch (error) {
+                console.error('Email change confirm error:', error);
+                this.showNotification('Error confirming email change.', 'error');
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        async saveSocialLinks() {
+            const formData = new FormData(document.getElementById('socialForm'));
+            const socialLinks = Object.fromEntries(formData.entries());
+
+            // Process custom links
+            const customLinks = [];
+            const customLinkTitles = Object.keys(socialLinks).filter(key => key.startsWith('custom_link_') && key.endsWith('_title'));
+
+            customLinkTitles.forEach(titleKey => {
+                const linkIndex = titleKey.match(/custom_link_(\d+)_title/)[1];
+                const title = socialLinks[titleKey];
+                const url = socialLinks[`custom_link_${linkIndex}_url`];
+
+                if (title && url) {
+                    customLinks.push({ title, url });
+                }
+            });
+
+            // Remove custom link fields from socialLinks
+            Object.keys(socialLinks).forEach(key => {
+                if (key.startsWith('custom_link_')) {
+                    delete socialLinks[key];
+                }
+            });
+
+            // Add custom links to socialLinks
+            socialLinks.custom_links = customLinks;
+
+            try {
+                const response = await fetch('/api/users/social-links', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ social_links: socialLinks })
+                });
+
+                if (response.ok) {
+                    this.showNotification('Social links updated successfully!', 'success');
+                } else {
+                    const error = await response.json();
+                    this.showNotification(error.message || 'Failed to update social links', 'error');
+                }
+            } catch (error) {
+                console.error('Error saving social links:', error);
+                this.showNotification('Error saving social links', 'error');
+            }
+        }
+
+        async changePassword() {
+            const formData = new FormData(document.getElementById('passwordForm'));
+            const data = Object.fromEntries(formData.entries());
+
+            if (data.new_password !== data.confirm_password) {
+                this.showNotification('New passwords do not match', 'error');
+                return;
+            }
+
+            if (data.new_password.length < 8) {
+                this.showNotification('Password must be at least 8 characters long', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/users/change-password', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({
+                        current_password: data.current_password,
+                        new_password: data.new_password
+                    })
+                });
+
+                if (response.ok) {
+                    this.showNotification('Password changed successfully!', 'success');
+                    document.getElementById('passwordForm').reset();
+                } else {
+                    const error = await response.json();
+                    this.showNotification(error.message || 'Failed to change password', 'error');
+                }
+            } catch (error) {
+                console.error('Error changing password:', error);
+                this.showNotification('Error changing password', 'error');
+            }
+        }
+
+        async uploadImage(file, fieldName, previewId) {
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append(fieldName, file);
+
+            try {
+                const response = await fetch(`/api/users/${fieldName}`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${authManager.getAuthToken()}`,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    credentials: 'same-origin',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    this.updateImagePreview(previewId, data[fieldName], fieldName === 'profile_picture' ? 'avatar' : 'banner');
+                    this.showNotification(`${fieldName === 'profile_picture' ? 'Avatar' : 'Banner'} updated successfully!`, 'success');
+                } else {
+                    const error = await response.json();
+                    this.showNotification(error.message || `Failed to upload ${fieldName}`, 'error');
+                }
+            } catch (error) {
+                console.error(`Error uploading ${fieldName}:`, error);
+                this.showNotification(`Error uploading ${fieldName}`, 'error');
+            }
+        }
+
+        async promptDestructiveConfirm(action) {
+            const useEmailCode = window.toast && window.toast.confirm
+                ? await window.toast.confirm(
+                    'Google/GitHub sign-in? We can email a one-time confirmation code instead of a password.',
+                    { title: 'How to confirm', confirmText: 'Email me a code', cancelText: 'I have a password / 2FA' }
+                )
+                : false;
+
+            if (useEmailCode) {
+                try {
+                    const sendRes = await fetch('/api/users/request-account-confirm', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({ action })
+                    });
+                    const sendPayload = await sendRes.json().catch(() => ({}));
+                    if (!sendRes.ok) {
+                        this.showNotification(sendPayload.message || 'Could not send confirmation email', 'error');
+                        return null;
+                    }
+                    this.showNotification(sendPayload.message || 'Code sent.', 'success');
+                } catch (err) {
+                    console.error('request-account-confirm:', err);
+                    this.showNotification('Could not send confirmation email', 'error');
+                    return null;
+                }
+                const code = window.toast && window.toast.prompt
+                    ? await window.toast.prompt('Enter the 6-digit code from your email:', {
+                        title: 'Confirmation code',
+                        placeholder: '123456',
+                        inputType: 'text',
+                        confirmText: 'Continue',
+                        cancelText: 'Cancel'
+                    })
+                    : null;
+                return code ? { code: String(code).trim() } : null;
+            }
+
+            const password = window.toast && window.toast.prompt
+                ? await window.toast.prompt('Enter your password or authenticator code to confirm:', {
+                    title: 'Confirm identity',
+                    placeholder: 'Password or 2FA code',
+                    inputType: 'password',
+                    confirmText: 'Continue',
+                    cancelText: 'Cancel'
+                })
+                : null;
+            return password ? { password: String(password) } : null;
+        }
+
+        async disableAccount() {
+            const confirmed = await window.toast.confirm(
+                'Are you sure you want to disable your account? Your profile and posts will be hidden. You have 90 days to reactivate before your account may be permanently deleted.',
+                { title: 'Disable account', confirmText: 'Yes, disable', cancelText: 'No' }
+            );
+            if (!confirmed) return;
+
+            const proof = await this.promptDestructiveConfirm('disable');
+            if (!proof) return;
+
+            try {
+                const response = await fetch('/api/users/disable-account', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify(proof)
+                });
+
+                if (response.ok) {
+                    const payload = await response.json().catch(() => ({}));
+                    this.showNotification(payload.message || 'Account disabled successfully.', 'success');
+                    authManager.logout();
+                } else {
+                    const error = await response.json();
+                    this.showNotification(error.message || 'Failed to disable account', 'error');
+                }
+            } catch (error) {
+                console.error('Error disabling account:', error);
+                this.showNotification('Error disabling account', 'error');
+            }
+        }
+
+        async deleteAccount() {
+            const confirmed = await window.toast.confirm(
+                'Are you sure you want to delete your account? This action cannot be undone.',
+                { title: 'Delete account', confirmText: 'Yes', cancelText: 'No' }
+            );
+            if (!confirmed) return;
+
+            const proof = await this.promptDestructiveConfirm('delete');
+            if (!proof) return;
+
+            try {
+                const response = await fetch('/api/users/delete-account', {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify(proof)
+                });
+
+                if (response.ok) {
+                    this.showNotification('Account deleted successfully', 'success');
+                    authManager.logout();
+                } else {
+                    const error = await response.json();
+                    this.showNotification(error.message || 'Failed to delete account', 'error');
+                }
+            } catch (error) {
+                console.error('Error deleting account:', error);
+                this.showNotification('Error deleting account', 'error');
+            }
+        }
+
+        showNotification(message, type = 'info') {
+            // Use the global toast system if available
+            if (window.toast) {
+                // Map custom types to toast types
+                const toastTypeMap = {
+                    'success': 'success',
+                    'error': 'error',
+                    'warning': 'warning',
+                    'info': 'info'
+                };
+                const toastType = toastTypeMap[type] || 'info';
+
+                // Show for longer duration for warning/error messages
+                const duration = (type === 'warning' || type === 'error') ? 6000 : 4000;
+                window.toast[toastType](message, duration);
+            }
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        var chromeReady = (typeof loadSiteChrome === 'function') ? loadSiteChrome() : Promise.resolve();
+            if (typeof hideLoadingScreen === 'function') chromeReady.then(hideLoadingScreen).catch(hideLoadingScreen);
+
+        // Wait until /api/auth/me has answered. A cookie session from the new
+        // site has no local cache, so deciding before that request finishes
+        // sends a signed-in user back to the login page.
+        const checkAuth = async () => {
+            if (!window.authManager) {
+                setTimeout(checkAuth, 50);
+                return;
+            }
+            try {
+                if (window.authManager.ready) await window.authManager.ready;
+            } catch (_) { /* signed-out path below */ }
+            if (window.authManager.isAuthenticated()) {
+                new AccountManager();
+            } else {
+                const next = window.location.pathname + window.location.search + window.location.hash;
+                window.location.href = '/login?redirect=' + encodeURIComponent(next);
+            }
+        };
+
+        checkAuth();
+    });
+
+    // Custom link management functions
+    let customLinkCounter = 1;
+
+    function addCustomLink() {
+        customLinkCounter++;
+        const container = document.getElementById('customLinksContainer');
+        const newLinkItem = document.createElement('div');
+        newLinkItem.className = 'custom-link-item';
+
+        const titleInput = document.createElement('input');
+        titleInput.type = 'text';
+        titleInput.name = `custom_link_${customLinkCounter}_title`;
+        titleInput.placeholder = 'Link Title';
+        titleInput.className = 'custom-link-title';
+
+        const urlInput = document.createElement('input');
+        urlInput.type = 'url';
+        urlInput.name = `custom_link_${customLinkCounter}_url`;
+        urlInput.placeholder = 'https://example.com';
+        urlInput.className = 'custom-link-url';
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'btn btn-sm btn-outline remove-custom-link';
+        removeBtn.textContent = 'Remove';
+        removeBtn.addEventListener('click', () => removeCustomLink(removeBtn));
+
+        newLinkItem.appendChild(titleInput);
+        newLinkItem.appendChild(urlInput);
+        newLinkItem.appendChild(removeBtn);
+        container.appendChild(newLinkItem);
+    }
+
+    function removeCustomLink(button) {
+        button.parentElement.remove();
+    }
+
+    // Load custom links from user data
+    function loadCustomLinks(socialLinks) {
+        const container = document.getElementById('customLinksContainer');
+        container.innerHTML = '';
+        customLinkCounter = 0;
+
+        if (socialLinks.custom_links && Array.isArray(socialLinks.custom_links)) {
+            socialLinks.custom_links.forEach((link) => {
+                customLinkCounter++;
+                const linkItem = document.createElement('div');
+                linkItem.className = 'custom-link-item';
+
+                // Build inputs with DOM APIs instead of interpolating link.title
+                // / link.url directly into an innerHTML template (otherwise a
+                // stored `"` in either field breaks out of the value attribute
+                // and can run arbitrary markup on this page).
+                const titleInput = document.createElement('input');
+                titleInput.type = 'text';
+                titleInput.name = `custom_link_${customLinkCounter}_title`;
+                titleInput.placeholder = 'Link Title';
+                titleInput.className = 'custom-link-title';
+                titleInput.value = link.title || '';
+
+                const urlInput = document.createElement('input');
+                urlInput.type = 'url';
+                urlInput.name = `custom_link_${customLinkCounter}_url`;
+                urlInput.placeholder = 'https://example.com';
+                urlInput.className = 'custom-link-url';
+                urlInput.value = link.url || '';
+
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'btn btn-sm btn-outline remove-custom-link';
+                removeBtn.textContent = 'Remove';
+                removeBtn.addEventListener('click', () => removeCustomLink(removeBtn));
+
+                linkItem.appendChild(titleInput);
+                linkItem.appendChild(urlInput);
+                linkItem.appendChild(removeBtn);
+                container.appendChild(linkItem);
+            });
+        }
+
+        // Always have at least one empty custom link field
+        if (customLinkCounter === 0) {
+            addCustomLink();
+        }
+    }
+    </script>
+
+
+    <script>
+    (function() {
+        const el = (id) => document.getElementById(id);
+        const tfaStatus      = el('twofa-status');
+        const tfaEnable      = el('twofa-enable-btn');
+        const tfaDisable     = el('twofa-disable-btn');
+        const tfaRegen       = el('twofa-regen-btn');
+        const tfaSetupBox    = el('twofa-setup');
+        const tfaQrBox       = el('twofa-qr-container');
+        const tfaSecret      = el('twofa-secret');
+        const tfaVerifyCode  = el('twofa-verify-code');
+        const tfaVerifyBtn   = el('twofa-verify-btn');
+        const tfaCancelBtn   = el('twofa-cancel-btn');
+        const tfaBackupBox   = el('twofa-backup-codes');
+        const tfaBackupList  = el('twofa-backup-list');
+        const tfaBackupCopy  = el('twofa-copy-backup');
+        const tfaBackupDone  = el('twofa-dismiss-backup');
+        const tfaEnforceNote = el('twofa-enforcement-notice');
+
+        if (!tfaStatus) return; // block wasn't rendered
+
+        const headers = () => ({
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        });
+
+        function setStatus(html) {
+            if (window.assignHtmlPartial) window.assignHtmlPartial(tfaStatus, html);
+            else tfaStatus.innerHTML = html;
+        }
+
+        async function prompt(title, placeholder, opts = {}) {
+            if (window.toast && window.toast.prompt) {
+                return window.toast.prompt(title, { placeholder, ...opts });
+            }
+            // Do not fall back to native prompt for password-like input.
+            if (opts && opts.inputType === 'password') return null;
+            return window.prompt(title);
+        }
+
+        async function refreshState() {
+            try {
+                const [sResp, rResp] = await Promise.all([
+                    fetch('/api/2fa/status', { credentials: 'same-origin' }),
+                    fetch('/api/2fa/requirement', { credentials: 'same-origin' })
+                ]);
+                const s = sResp.ok ? await sResp.json() : { enabled: false };
+                const r = rResp.ok ? await rResp.json() : { requireAll: false, requireAdmins: false };
+
+                if (r.requireAll || r.requireAdmins) {
+                    tfaEnforceNote.classList.remove('d-none');
+                    tfaEnforceNote.classList.add('d-block');
+                }
+                if (s.enabled) {
+                    setStatus('<span class="text-success"><i class="fas fa-check-circle"></i> 2FA is <strong>enabled</strong>.</span> '
+                        + 'Backup codes remaining: <strong>' + (s.backupCodesRemaining || 0) + '</strong>.');
+                    tfaEnable.classList.add('d-none');
+                    tfaDisable.classList.remove('d-none');
+                    tfaRegen.classList.remove('d-none');
+                } else {
+                    setStatus('<span class="text-danger"><i class="fas fa-times-circle"></i> 2FA is <strong>not enabled</strong>.</span>');
+                    tfaEnable.classList.remove('d-none');
+                    tfaDisable.classList.add('d-none');
+                    tfaRegen.classList.add('d-none');
+                }
+            } catch (e) {
+                tfaStatus.textContent = 'Could not load 2FA status.';
+            }
+        }
+
+        async function beginSetup() {
+            tfaEnable.disabled = true;
+            try {
+                const r = await fetch('/api/2fa/setup', { method: 'POST', credentials: 'same-origin', headers: headers() });
+                const data = await r.json();
+                if (!r.ok) {
+                    window.toast ? window.toast.error(data.message || 'Could not start setup') : alert(data.message);
+                    return;
+                }
+                // Use an <img> with a server-generated data URL — safe because
+                // qrcode lib outputs a base64-encoded PNG, no script execution.
+                tfaQrBox.innerHTML = '';
+                const img = document.createElement('img');
+                img.src = data.qrDataUrl;
+                img.alt = 'Scan with your authenticator app';
+                img.width = 220; img.height = 220;
+                tfaQrBox.appendChild(img);
+                tfaSecret.textContent = data.secret;
+                tfaSetupBox.classList.remove('d-none');
+                tfaVerifyCode.value = '';
+                tfaVerifyCode.focus();
+            } finally {
+                tfaEnable.disabled = false;
+            }
+        }
+
+        async function verifySetup() {
+            const code = (tfaVerifyCode.value || '').trim();
+            if (!/^\d{6}$/.test(code)) {
+                window.toast ? window.toast.error('Enter the 6-digit code.') : alert('Enter the 6-digit code.');
+                return;
+            }
+            tfaVerifyBtn.disabled = true;
+            try {
+                const r = await fetch('/api/2fa/verify-setup', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: headers(),
+                    body: JSON.stringify({ code })
+                });
+                const data = await r.json();
+                if (!r.ok) {
+                    window.toast ? window.toast.error(data.message || 'Verification failed') : alert(data.message);
+                    return;
+                }
+                tfaSetupBox.classList.add('d-none');
+                showBackupCodes(data.backupCodes);
+                pendingMfaReauth = true;
+                if (window.toast) {
+                    window.toast.success('2FA enabled. Save your backup codes, then sign in again with your authenticator app.');
+                }
+            } finally {
+                tfaVerifyBtn.disabled = false;
+            }
+        }
+
+        function showBackupCodes(codes) {
+            tfaBackupList.textContent = (codes || []).join('\n');
+            tfaBackupBox.classList.remove('d-none');
+        }
+
+        let pendingMfaReauth = false;
+
+        function finishMfaReauth() {
+            pendingMfaReauth = false;
+            tfaBackupBox.classList.add('d-none');
+            if (window.authManager && typeof window.authManager.logout === 'function') {
+                window.authManager.logout({ redirectTo: '/login?mfa=enabled' });
+                return;
+            }
+            window.location.href = '/login?mfa=enabled';
+        }
+
+        async function regenerateBackupCodes() {
+            const code = await prompt('Enter your current 2FA code to regenerate backup codes:', '6-digit code');
+            if (!code) return;
+            const r = await fetch('/api/2fa/backup-codes', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: headers(),
+                body: JSON.stringify({ code })
+            });
+            const data = await r.json();
+            if (!r.ok) {
+                window.toast ? window.toast.error(data.message || 'Failed') : alert(data.message);
+                return;
+            }
+            showBackupCodes(data.backupCodes);
+            await refreshState();
+        }
+
+        async function disable2FA() {
+            const password = await prompt('Confirm your password to disable 2FA:', 'Password', { inputType: 'password' });
+            if (!password) return;
+            const code = await prompt('Enter your current 2FA code (or a backup code):', '6-digit code');
+            if (!code) return;
+            const r = await fetch('/api/2fa/disable', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: headers(),
+                body: JSON.stringify({ password, code })
+            });
+            const data = await r.json();
+            if (!r.ok) {
+                window.toast ? window.toast.error(data.message || 'Failed') : alert(data.message);
+                return;
+            }
+            window.toast ? window.toast.success('Two-factor authentication disabled.') : alert('Disabled');
+            if (window.authManager && typeof window.authManager.logout === 'function') {
+                window.authManager.logout({ redirectTo: '/login?mfa=disabled' });
+            } else {
+                window.location.href = '/login?mfa=disabled';
+            }
+        }
+
+        tfaEnable.addEventListener('click', beginSetup);
+        tfaVerifyBtn.addEventListener('click', verifySetup);
+        tfaCancelBtn.addEventListener('click', () => { tfaSetupBox.classList.add('d-none'); });
+        tfaDisable.addEventListener('click', disable2FA);
+        tfaRegen.addEventListener('click', regenerateBackupCodes);
+        tfaBackupCopy.addEventListener('click', () => {
+            const text = tfaBackupList.textContent || '';
+            if (!text) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    window.toast && window.toast.success('Copied.');
+                });
+            }
+        });
+        tfaBackupDone.addEventListener('click', () => {
+            if (pendingMfaReauth) {
+                finishMfaReauth();
+                return;
+            }
+            tfaBackupBox.classList.add('d-none');
+        });
+
+        // If the user arrived via ?require2fa=1 (admin enforcement redirect),
+        // scroll them to the section and pop a nudge.
+        try {
+            const p = new URLSearchParams(window.location.search);
+            if (p.get('require2fa') === '1') {
+                setTimeout(() => {
+                    const anchor = document.getElementById('security');
+                    if (anchor) anchor.scrollIntoView({ behavior: 'smooth' });
+                    window.toast && window.toast.warning('Two-factor authentication is required to access the admin panel.');
+                }, 300);
+            }
+        } catch (_) { /* ignore */ }
+
+        refreshState();
+    })();
+    </script>
+</body>
+</html> 

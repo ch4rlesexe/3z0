@@ -1,0 +1,90 @@
+/* ─── Legal documents (/terms, /privacy, …) ────────────────────────────
+   The body comes from the server as sanitized HTML, so it carries the old
+   pages' class names. These rules sit on top of .prose (styles.css).
+──────────────────────────────────────────────────────────────────────── */
+.legal-doc h2 {
+  scroll-margin-top: 104px;
+  margin-top: 2.4em;
+  padding-top: 1.4em;
+  border-top: 1px solid var(--line);
+}
+.legal-doc > h2:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.legal-doc h3 {
+  scroll-margin-top: 104px;
+  margin-top: 1.8em;
+}
+.legal-doc h2 + *,
+.legal-doc h3 + * {
+  margin-top: 0.75em;
+}
+.legal-doc li strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.legal-doc code {
+  overflow-wrap: anywhere;
+}
+.legal-doc a {
+  overflow-wrap: anywhere;
+}
+
+/* Callouts (security policy, guidelines tips and examples). */
+.legal-doc .callout,
+.legal-doc .guidelines-tip,
+.legal-doc .guidelines-example {
+  border-radius: 14px;
+  padding: 1rem 1.15rem;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  background: color-mix(in srgb, var(--brand) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-bright) 26%, transparent);
+  color: var(--ink-2);
+}
+.legal-doc .callout > * + *,
+.legal-doc .guidelines-tip > * + *,
+.legal-doc .guidelines-example > * + * {
+  margin-top: 0.6em;
+}
+.legal-doc .callout.warn {
+  background: rgb(245 181 68 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(245 181 68 / 0.28);
+}
+.legal-doc .callout.danger {
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 30%, transparent);
+}
+.legal-doc .guidelines-example {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* The cookie policy's "Manage cookie preferences" button. */
+.legal-doc button[data-action="show-cookie-prefs"] {
+  display: inline-flex;
+  align-items: center;
+  height: 2.75rem;
+  margin-top: 1.5rem;
+  padding: 0 1.25rem;
+  border-radius: 9999px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out), background-color 150ms ease;
+}
+.legal-doc button[data-action="show-cookie-prefs"]:hover {
+  background: #fff;
+}
+.legal-doc button[data-action="show-cookie-prefs"]:active {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .legal-doc button[data-action="show-cookie-prefs"]:active {
+    transform: none;
+  }
+}

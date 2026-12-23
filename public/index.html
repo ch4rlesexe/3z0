@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="/js/quiet-console.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3Z0 — Security, Tech &amp; Craft</title>
+    <meta name="title" content="3Z0 — Security, Tech &amp; Craft">
+    <meta name="description" content="Deep dives and field notes on security, technology, and the work behind both — from the 3Z0 team and contributors.">
+    <meta name="keywords" content="security, technology, malware analysis, infosec, blog, research, 3Z0">
+    <meta name="author" content="3Z0 Team">
+    <meta name="robots" content="index, follow">
+    <meta name="language" content="English">
+
+
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://3z0.org/">
+    <meta property="og:title" content="3Z0 — Security, Tech &amp; Craft">
+    <meta property="og:description" content="Deep dives and field notes on security, technology, and the work behind both.">
+    <meta property="og:image" content="/assets/3z0.png">
+    <meta property="og:site_name" content="3Z0">
+
+
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="https://3z0.org/">
+    <meta property="twitter:title" content="3Z0 — Security, Tech &amp; Craft">
+    <meta property="twitter:description" content="Deep dives and field notes on security, technology, and the work behind both.">
+    <meta property="twitter:image" content="/assets/3z0.png">
+
+
+    <meta name="theme-color" content="#2563eb">
+    <meta name="msapplication-TileColor" content="#2563eb">
+    <link rel="canonical" href="https://3z0.org/">
+
+
+    <link rel="icon" type="image/png" href="/assets/nobg.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/nobg.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/assets/nobg.png">
+    <link rel="apple-touch-icon" href="/assets/nobg.png">
+
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "3Z0",
+        "description": "Security, technology, and craft — articles from the 3Z0 team and contributors",
+        "url": "https://3z0.org",
+        "publisher": {
+            "@type": "Organization",
+            "name": "3Z0",
+            "logo": {
+                "@type": "ImageObject",
+                "url": "https://3z0.org/assets/3z0.png",
+                "width": 512,
+                "height": 512
+            }
+        },
+        "potentialAction": {
+            "@type": "SearchAction",
+            "target": "https://3z0.org/search?q={search_term_string}",
+            "query-input": "required name=search_term_string"
+        }
+    }
+    </script>
+    <link rel="stylesheet" href="/style.css?v=7">
+    <link rel="stylesheet" href="/css/home.css?v=5">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script>
+        (function() {
+            const theme = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+
+        (function() {
+            const authButtons = document.querySelector('.auth-buttons');
+            const userMenu = document.querySelector('.user-menu');
+            const navActions = document.querySelector('.nav-actions');
+
+            if (authButtons) authButtons.classList.add('d-none');
+            if (userMenu) userMenu.classList.add('d-none');
+            if (navActions) navActions.classList.add('auth-loading');
+        })();
+    </script>
+</head>
+<body class="home-page">
+
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-content">
+            <div class="loading-logo">3Z0</div>
+            <div class="loading-spinner"></div>
+            <div class="loading-text">Loading...</div>
+        </div>
+    </div>
+
+    <div id="navbar-container"></div>
+
+    <header class="home-hero">
+        <div class="home-hero-inner">
+            <h1>Security, tech, and the work behind both.</h1>
+            <p class="home-hero-lead">Deep dives and field notes from people who build and break things.</p>
+            <form class="home-hero-search" action="/search" method="get" role="search">
+                <label for="homeSearchInput" class="visually-hidden">Search articles</label>
+                <i class="fas fa-search home-hero-search-icon" aria-hidden="true"></i>
+                <input type="search" id="homeSearchInput" name="q" placeholder="Search articles…" autocomplete="off">
+                <button type="submit">Search</button>
+            </form>
+            <div class="home-hero-actions">
+                <a href="/blog" class="home-btn home-btn-primary">Browse all posts</a>
+                <a href="/contact?category=contributor" class="home-btn home-btn-ghost">Apply to contribute</a>
+            </div>
+        </div>
+    </header>
+
+    <main id="main" class="home-main">
+        <section class="home-section" aria-labelledby="featured-heading">
+            <div class="home-section-head">
+                <h2 id="featured-heading">Featured</h2>
+                <a href="/blog" class="home-section-link">View all</a>
+            </div>
+            <div class="home-posts-grid home-posts-grid--featured" id="featuredPostsGrid">
+                <div class="home-skeleton-card" aria-hidden="true"><div class="home-skeleton-media"></div><div class="home-skeleton-body"><div class="home-skeleton-line w-80"></div><div class="home-skeleton-line w-60"></div></div></div>
+                <div class="home-skeleton-card" aria-hidden="true"><div class="home-skeleton-media"></div><div class="home-skeleton-body"><div class="home-skeleton-line w-80"></div><div class="home-skeleton-line w-60"></div></div></div>
+                <div class="home-skeleton-card" aria-hidden="true"><div class="home-skeleton-media"></div><div class="home-skeleton-body"><div class="home-skeleton-line w-80"></div><div class="home-skeleton-line w-60"></div></div></div>
+            </div>
+        </section>
+
+        <section class="home-section" aria-labelledby="trending-heading">
+            <div class="home-section-head">
+                <h2 id="trending-heading">Trending</h2>
+                <a href="/blog?sort=most_views" class="home-section-link">By views</a>
+            </div>
+            <div class="home-posts-grid" id="trendingPostsGrid">
+                <div class="home-skeleton-card" aria-hidden="true"><div class="home-skeleton-media"></div><div class="home-skeleton-body"><div class="home-skeleton-line w-80"></div><div class="home-skeleton-line w-60"></div></div></div>
+                <div class="home-skeleton-card" aria-hidden="true"><div class="home-skeleton-media"></div><div class="home-skeleton-body"><div class="home-skeleton-line w-80"></div><div class="home-skeleton-line w-60"></div></div></div>
+                <div class="home-skeleton-card" aria-hidden="true"><div class="home-skeleton-media"></div><div class="home-skeleton-body"><div class="home-skeleton-line w-80"></div><div class="home-skeleton-line w-60"></div></div></div>
+            </div>
+        </section>
+
+        <section class="home-section" id="recommendedSection" aria-labelledby="recommended-heading" hidden>
+            <div class="home-section-head">
+                <h2 id="recommended-heading">Recommended for you</h2>
+            </div>
+            <div class="home-posts-grid" id="recommendedPostsGrid"></div>
+        </section>
+    </main>
+
+    <div id="footer-container"></div>
+
+
+    <button class="theme-toggle" aria-label="Toggle theme">
+        <i class="fas fa-moon"></i>
+    </button>
+
+    <script src="/js/theme.js?v=1.1.0"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/js/cookie-consent.js?v=1.1.0"></script>
+    <script src="/js/analytics.js?v=1.1.0"></script>
+    <script src="/js/auth.js?v=1.1.0"></script>
+    <script src="/js/layout.js"></script>
+    <script src="/js/ui-actions.js"></script>
+    <script src="/js/notifications-loader.js?v=1.2.3" defer></script>
+    <script src="/js/main.js?v=1.2.5"></script>
+    <script src="/js/announcements-banner.js?v=1.1.0"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof loadSiteChrome === 'function') loadSiteChrome();
+        });
+    </script>
+
+</body>
+</html>

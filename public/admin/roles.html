@@ -1,0 +1,203 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Roles - 3Z0 Blog</title>
+
+    <link rel="stylesheet" href="/style.css?v=1.2.3">
+    <link rel="stylesheet" href="/admin/admin.css">
+    <link rel="stylesheet" href="/admin/permission-tags.css">
+    <link rel="stylesheet" href="/admin/comment-styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/admin/admin-reader.css">
+</head>
+<body>
+
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-content">
+            <div class="loading-logo">3Z0 Admin</div>
+            <div class="loading-spinner"></div>
+            <div class="loading-text">Loading Admin Panel...</div>
+        </div>
+    </div>
+
+    <div class="admin-container">
+
+        <button class="admin-menu-toggle" id="adminMenuToggle">
+            <i class="fas fa-bars"></i>
+        </button>
+
+
+        <div class="admin-sidebar" id="adminSidebar">
+            <div class="admin-logo">
+                <h2>3Z0 Admin</h2>
+            </div>
+            <ul class="admin-nav">
+                <li><a href="/admin/dashboard.html" class="nav-link">
+                    <i class="fas fa-tachometer-alt"></i>
+                    Dashboard
+                </a></li>
+                <li><a href="/admin/posts.html" class="nav-link">
+                    <i class="fas fa-file-alt"></i>
+                    Posts
+                </a></li>
+                <li><a href="/admin/users.html" class="nav-link">
+                    <i class="fas fa-users"></i>
+                    Users
+                </a></li>
+                <li><a href="/admin/comments.html" class="nav-link">
+                    <i class="fas fa-comments"></i>
+                    Comments
+                </a></li>
+                <li><a href="/admin/wall-comments.html" class="nav-link">
+                    <i class="fas fa-comment-dots"></i>
+                    Wall Comments
+                </a></li>
+                <li><a href="/admin/contact-requests.html" class="nav-link">
+                    <i class="fas fa-envelope"></i>
+                    Contact Requests
+                </a></li>
+                <li><a href="/admin/analytics.html" class="nav-link">
+                    <i class="fas fa-chart-bar"></i>
+                    Analytics
+                </a></li>
+                <li><a href="/admin/user-activity.html" class="nav-link">
+                    <i class="fas fa-users"></i>
+                    User Activity
+                </a></li>
+                <li><a href="/admin/roles.html" class="nav-link active">
+                    <i class="fas fa-user-tag"></i>
+                    Roles
+                </a></li>
+                <li><a href="/admin/moderation-queue.html" class="nav-link"><i class="fas fa-clipboard-check"></i> Moderation</a></li>
+                <li><a href="/admin/staff-actions.html" class="nav-link"><i class="fas fa-history"></i> Staff Actions</a></li>
+                <li><a href="/admin/punishment-history.html" class="nav-link"><i class="fas fa-gavel"></i> Punishments</a></li>
+                <li><a href="/admin/categories.html" class="nav-link"><i class="fas fa-tags"></i> Categories</a></li>
+                <li><a href="/admin/announcements.html" class="nav-link"><i class="fas fa-bullhorn"></i> Announcements</a></li>
+                <li><a href="/admin/audit-log.html" class="nav-link"><i class="fas fa-shield-alt"></i> Audit Log</a></li>
+                <li><a href="/admin/settings.html" class="nav-link"><i class="fas fa-cog"></i> Settings</a></li>
+                <li><a href="/admin/contributors.html" class="nav-link"><i class="fas fa-pen-nib"></i> Contributor Codes</a></li>
+                <li><a href="/admin/terminal.html" class="nav-link"><i class="fas fa-terminal"></i> Terminal</a></li>
+            </ul>
+            <div class="admin-sidebar-footer">
+                <a href="/" class="view-site-btn" target="_blank">
+                    <i class="fas fa-external-link-alt"></i>
+                    View Site
+                </a>
+            </div>
+        </div>
+
+
+        <div class="admin-main">
+
+            <div class="admin-header">
+                <h1>Roles</h1>
+                <div class="admin-user">
+                    <span id="adminUserName">Admin</span>
+                    <a href="/" class="btn btn-outline text-none"><i class="fas fa-arrow-left"></i> Back to Site</a><button class="btn btn-outline" type="button" data-action="admin-logout">Logout</button>
+                </div>
+            </div>
+
+
+            <div class="page-content">
+                <div class="page-header">
+                    <h2>Manage Roles</h2>
+                    <button class="btn btn-primary" data-action="new-role">
+                        <i class="fas fa-plus"></i> New Role
+                    </button>
+                </div>
+                <div class="roles-table-container">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>Role Name</th>
+                                <th>Description</th>
+                                <th>Users</th>
+                                <th>Permissions</th>
+                                <th>Type</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="roles-tbody">
+                            <tr>
+                                <td colspan="6" class="loading-state">
+                                    <div class="loading-spinner"></div>
+                                    <p>Loading roles...</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="roleModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="roleModalTitle">Create New Role</h2>
+                <button class="close-btn" data-action="close-modal">&times;</button>
+            </div>
+            <form id="roleForm">
+                <div class="form-group">
+                    <label for="roleName">Role Name</label>
+                    <input type="text" id="roleName" name="name" required>
+                </div>
+                <div class="form-group">
+                    <label for="roleDescription">Description</label>
+                    <textarea id="roleDescription" name="description"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="roleColor">Color</label>
+                    <input type="color" id="roleColor" name="color" value="#2563eb">
+                </div>
+                <div class="form-group">
+                    <label for="roleInherits">Inherits From</label>
+                    <div class="inheritance-multiselect">
+                        <div class="multiselect-input" id="roleInheritsInput">
+                            <span class="placeholder">Select roles to inherit from...</span>
+                            <div class="selected-roles" id="selectedRoles"></div>
+                        </div>
+                        <button type="button" id="roleInheritsButton" class="multiselect-button">
+                            <i class="fas fa-chevron-down"></i>
+                        </button>
+                        <div id="roleInheritsList" class="multiselect-list d-none">
+
+                        </div>
+                    </div>
+                    <small class="form-help">Select multiple roles to inherit permissions from. This role will automatically have all permissions from the selected roles plus any additional permissions you assign.</small>
+                </div>
+                <div class="form-group">
+                    <label>Permissions</label>
+                    <div class="permission-controls">
+                        <button type="button" class="btn btn-sm btn-outline" id="selectAllPermissions">
+                            <i class="fas fa-check-square"></i> All Permissions
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline" id="deselectAllPermissions">
+                            <i class="fas fa-square"></i> No Permissions
+                        </button>
+                    </div>
+                    <div id="permissionsContainer">
+
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-outline" data-action="close-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Role</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <script src="/js/auth.js"></script>
+    <script src="/js/notifications-toast.js"></script>
+    <script src="/admin/admin-common.js"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/admin/admin-actions.js"></script>
+    <script src="/admin/admin-sidebar.js"></script>
+    <script src="/admin/admin-roles.js"></script>
+</body>
+</html>

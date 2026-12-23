@@ -1,0 +1,66 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Staff Actions - 3Z0 Admin</title>
+    <link rel="stylesheet" href="/style.css?v=1.2.3">
+    <link rel="stylesheet" href="/admin/admin.css">
+    <link rel="stylesheet" href="/admin/comment-styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/admin/admin-reader.css">
+</head>
+<body>
+    <div class="loading-screen" id="loadingScreen"><div class="loading-content"><div class="loading-logo">3Z0 Admin</div><div class="loading-spinner"></div></div></div>
+    <div class="admin-container">
+        <button class="admin-menu-toggle" id="adminMenuToggle"><i class="fas fa-bars"></i></button>
+        <div class="admin-sidebar" id="adminSidebar">
+            <div class="admin-logo"><h2>3Z0 Admin</h2></div>
+            <ul class="admin-nav">
+                <li><a href="/admin/dashboard.html" class="nav-link"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+                <li><a href="/admin/posts.html" class="nav-link"><i class="fas fa-file-alt"></i> Posts</a></li>
+                <li><a href="/admin/users.html" class="nav-link"><i class="fas fa-users"></i> Users</a></li>
+                <li><a href="/admin/comments.html" class="nav-link"><i class="fas fa-comments"></i> Comments</a></li>
+                <li><a href="/admin/wall-comments.html" class="nav-link"><i class="fas fa-comment-dots"></i> Wall Comments</a></li>
+                <li><a href="/admin/contact-requests.html" class="nav-link"><i class="fas fa-envelope"></i> Contact Requests</a></li>
+                <li><a href="/admin/analytics.html" class="nav-link"><i class="fas fa-chart-bar"></i> Analytics</a></li>
+                <li><a href="/admin/user-activity.html" class="nav-link"><i class="fas fa-users"></i> User Activity</a></li>
+                <li><a href="/admin/roles.html" class="nav-link"><i class="fas fa-user-tag"></i> Roles</a></li>
+                <li><a href="/admin/moderation-queue.html" class="nav-link"><i class="fas fa-clipboard-check"></i> Moderation</a></li>
+                <li><a href="/admin/staff-actions.html" class="nav-link active"><i class="fas fa-history"></i> Staff Actions</a></li>
+                <li><a href="/admin/punishment-history.html" class="nav-link"><i class="fas fa-gavel"></i> Punishments</a></li>
+                <li><a href="/admin/categories.html" class="nav-link"><i class="fas fa-tags"></i> Categories</a></li>
+                <li><a href="/admin/announcements.html" class="nav-link"><i class="fas fa-bullhorn"></i> Announcements</a></li>
+                <li><a href="/admin/audit-log.html" class="nav-link"><i class="fas fa-shield-alt"></i> Audit Log</a></li>
+                <li><a href="/admin/settings.html" class="nav-link"><i class="fas fa-cog"></i> Settings</a></li>
+                <li><a href="/admin/contributors.html" class="nav-link"><i class="fas fa-pen-nib"></i> Contributor Codes</a></li>
+                <li><a href="/admin/terminal.html" class="nav-link"><i class="fas fa-terminal"></i> Terminal</a></li>
+            </ul>
+            <div class="admin-sidebar-footer"><a href="/" class="view-site-btn" target="_blank"><i class="fas fa-external-link-alt"></i> View Site</a></div>
+        </div>
+        <div class="admin-main">
+            <div class="admin-header"><h1>Staff Actions</h1><div class="admin-user"><span id="adminUserName">Admin</span><a href="/" class="btn btn-outline text-none"><i class="fas fa-arrow-left"></i> Back to Site</a><button class="btn btn-outline" type="button" data-action="admin-logout">Logout</button></div></div>
+            <div class="page-content">
+                <div class="page-header">
+                    <h2>Audit trail</h2>
+                </div>
+                <div class="filter-container">
+                    <div class="filter-group">
+                        <label for="actionTypeFilter">Action type</label>
+                        <select id="actionTypeFilter" class="form-control"><option value="">All</option></select>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="applyFiltersBtn"><i class="fas fa-search"></i> Apply</button>
+                </div>
+                <p id="paginationInfo" class="text-muted"></p>
+                <div class="table-responsive"><table class="admin-table"><thead><tr><th>Date</th><th>Staff</th><th>Action</th><th>Target</th><th>Description</th></tr></thead><tbody id="actionsBody"></tbody></table></div>
+                <div id="paginationControls" class="pagination-controls"></div>
+            </div>
+        </div>
+    </div>
+    <script src="/js/auth.js"></script>
+    <script src="/admin/admin-common.js"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/admin/admin-actions.js"></script>
+    <script src="/admin/admin-staff-actions.js"></script>
+</body>
+</html>

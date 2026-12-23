@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Verify Email - 3Z0</title>
+    <link rel="stylesheet" href="/style.css?v=1.2.3">
+    <link rel="stylesheet" href="/auth.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="icon" type="image/png" href="/assets/nobg.png">
+    <script>
+        (function() {
+            const theme = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', theme);
+            try {
+                const siteTheme = localStorage.getItem('site_theme') || 'classic';
+                document.documentElement.setAttribute('data-site-theme', siteTheme);
+            } catch (_) {
+                document.documentElement.setAttribute('data-site-theme', 'classic');
+            }
+        })();
+    </script>
+</head>
+<body>
+    <div id="navbar-container"></div>
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <h1>Email verification</h1>
+                <p id="statusText">Verifying your email...</p>
+            </div>
+            <div id="message" class="error-message d-none"></div>
+            <div class="auth-footer">
+                <p><a href="/login">Go to login</a></p>
+            </div>
+        </div>
+    </div>
+    <div id="footer-container"></div>
+    <button class="theme-toggle" aria-label="Toggle theme"><i class="fas fa-moon"></i></button>
+    <script src="/js/theme.js"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/js/cookie-consent.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/notifications-toast.js"></script>
+    <script src="/js/main.js"></script>
+    <script src="/js/announcements-banner.js"></script>
+    <script src="/js/layout.js"></script>
+    <script>
+    if (typeof loadSiteChrome === 'function') loadSiteChrome();
+    </script>
+    <script>
+    (async function() {
+        var hash = (window.location.hash || '').replace(/^#/, '');
+        var hashParams = new URLSearchParams(hash);
+        var queryParams = new URLSearchParams(window.location.search || '');
+        var token = hashParams.get('token') || queryParams.get('token') || '';
+
+        var statusText = document.getElementById('statusText');
+        var msg = document.getElementById('message');
+
+        if (window.history && window.history.replaceState) {
+            window.history.replaceState({}, document.title, '/verify-email');
+        }
+
+        if (!token) {
+            statusText.textContent = 'Missing verification token.';
+            msg.textContent = 'Invalid or missing verification link. Please request a new verification email.';
+            msg.classList.remove('d-none');
+            msg.classList.add('d-block');
+            return;
+        }
+
+        try {
+            var res = await fetch('/api/auth/verify', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({ token: token })
+            });
+            var data = await res.json().catch(function() { return {}; });
+            if (res.ok) {
+                statusText.textContent = 'Email verified successfully. Redirecting to login...';
+                setTimeout(function() {
+                    window.location.href = '/login?verified=true';
+                }, 1200);
+                return;
+            }
+            statusText.textContent = 'Verification failed.';
+            msg.textContent = data.message || 'Invalid or expired verification token.';
+            msg.classList.remove('d-none');
+            msg.classList.add('d-block');
+        } catch (err) {
+            statusText.textContent = 'Verification failed.';
+            msg.textContent = 'Network error while verifying. Please try again.';
+            msg.classList.remove('d-none');
+            msg.classList.add('d-block');
+        }
+    })();
+    </script>
+</body>
+</html>

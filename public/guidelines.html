@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="/js/quiet-console.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Community Guidelines - 3Z0</title>
+    <meta name="title" content="Community Guidelines - 3Z0">
+    <meta name="description" content="Our community guidelines help keep 3Z0 a welcoming place. Learn what we expect and how we moderate.">
+    <meta name="keywords" content="community guidelines, 3Z0, rules, moderation, conduct">
+    <meta name="author" content="3Z0 Team">
+    <meta name="robots" content="index, follow">
+    <meta name="language" content="English">
+
+
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://3z0.org/guidelines">
+    <meta property="og:title" content="Community Guidelines - 3Z0">
+    <meta property="og:description" content="Our community guidelines help keep 3Z0 a welcoming place. Learn what we expect and how we moderate.">
+    <meta property="og:site_name" content="3Z0">
+
+
+    <meta property="twitter:card" content="summary">
+    <meta property="twitter:url" content="https://3z0.org/guidelines">
+    <meta property="twitter:title" content="Community Guidelines - 3Z0">
+    <meta property="twitter:description" content="Our community guidelines help keep 3Z0 a welcoming place. Learn what we expect and how we moderate.">
+
+
+    <meta name="theme-color" content="#2563eb">
+    <meta name="msapplication-TileColor" content="#2563eb">
+    <link rel="canonical" href="https://3z0.org/guidelines">
+
+
+    <link rel="icon" type="image/png" href="/assets/nobg.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/nobg.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/assets/nobg.png">
+    <link rel="apple-touch-icon" href="/assets/nobg.png">
+    <link rel="stylesheet" href="/style.css?v=1.2.3">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script>
+        (function() {
+            const theme = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+        (function() {
+            const authButtons = document.querySelector('.auth-buttons');
+            const userMenu = document.querySelector('.user-menu');
+            const navActions = document.querySelector('.nav-actions');
+            if (authButtons) authButtons.classList.add('d-none');
+            if (userMenu) userMenu.classList.add('d-none');
+            if (navActions) navActions.classList.add('auth-loading');
+        })();
+    </script>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .page-header { text-align: center; animation: fadeIn 1s ease-in-out; }
+        .legal-content {
+            max-width: 800px;
+            margin: 0 auto 3rem;
+            padding: 0 1.5rem;
+            line-height: 1.7;
+            animation: fadeIn 1.2s ease-in-out forwards;
+        }
+        .legal-content h2 {
+            margin-top: 2rem;
+            margin-bottom: 0.75rem;
+            font-size: 1.35rem;
+        }
+        .legal-content h3 {
+            margin-top: 1.5rem;
+            margin-bottom: 0.5rem;
+            font-size: 1.1rem;
+        }
+        .legal-content p, .legal-content ul {
+            margin-bottom: 1rem;
+        }
+        .legal-content ul {
+            padding-left: 1.5rem;
+        }
+        .legal-content .last-updated {
+            color: var(--text-muted, #6b7280);
+            font-size: 0.9rem;
+            margin-bottom: 2rem;
+        }
+        .guidelines-tip {
+            background: #dbeafe;
+            color: #1e3a5f;
+            border: 1px solid #93c5fd;
+            border-left: 4px solid #2563eb;
+            padding: 1rem 1.25rem;
+            margin: 1.25rem 0;
+            border-radius: 0 6px 6px 0;
+        }
+        .guidelines-tip strong { display: block; margin-bottom: 0.35rem; }
+        [data-theme="dark"] .guidelines-tip {
+            background: rgba(30, 58, 138, 0.4);
+            color: #e0e7ff;
+            border-color: #3730a3;
+            border-left-color: #60a5fa;
+        }
+        .guidelines-example {
+            background: #f8fafc;
+            color: #334155;
+            border: 1px solid #e2e8f0;
+            padding: 0.75rem 1rem;
+            margin: 0.5rem 0;
+            border-radius: 6px;
+            font-size: 0.95rem;
+        }
+        .guidelines-example strong { color: #0f172a; }
+        [data-theme="dark"] .guidelines-example {
+            background: rgba(30, 41, 59, 0.5);
+            color: #cbd5e1;
+            border-color: #475569;
+        }
+        [data-theme="dark"] .guidelines-example strong { color: #f1f5f9; }
+    </style>
+</head>
+<body>
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-content">
+            <div class="loading-logo">3Z0</div>
+            <div class="loading-spinner"></div>
+            <div class="loading-text">Loading...</div>
+        </div>
+    </div>
+
+    <div id="navbar-container"></div>
+
+    <header class="page-header">
+        <h1>Community Guidelines</h1>
+        <p>How we keep 3Z0 welcoming, safe, and fun for everyone</p>
+    </header>
+
+    <main class="legal-content">
+        <p class="last-updated"><strong>Last updated:</strong> March 11, 2025</p>
+
+        <p>These Community Guidelines explain in detail what we expect from everyone who uses 3Z0—whether you're reading, commenting, building a profile, or contacting us. They work together with our <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>. By participating here, you agree to follow these guidelines and to treat others with respect. We encourage you to read them in full; they are designed to help you understand not only the rules but the spirit behind them.</p>
+
+        <h2>1. Our Purpose and Values</h2>
+        <p>3Z0 exists as a place to share ideas, learn, and connect. Our goal is to maintain a space where diverse voices can contribute without fear of harassment or exclusion. The following values guide everything we do:</p>
+        <ul>
+            <li><strong>Inclusive</strong> — Everyone should feel they can participate regardless of background, identity, or perspective. We do not tolerate content or behaviour that targets, marginalizes, or demeans people based on who they are.</li>
+            <li><strong>Constructive</strong> — We welcome disagreement and debate. What we do not welcome is personal attacks, bad-faith argumentation, or behaviour intended to shut down conversation or drive people away.</li>
+            <li><strong>Honest</strong> — We expect you to represent yourself accurately. Use your real identity where we ask for it; do not impersonate others or create accounts designed to mislead the community.</li>
+            <li><strong>Safe</strong> — Threats, doxxing, and content that endangers anyone’s safety have no place here. We take safety seriously and will act quickly when we see violations.</li>
+        </ul>
+        <p>These guidelines exist to uphold those values. We may update them as the community grows or as we learn from experience. Significant changes will be communicated where appropriate (e.g. via a notice on the site or an email to registered users). Continued use of 3Z0 after changes constitutes acceptance of the updated guidelines.</p>
+
+        <h2>2. Be Respectful</h2>
+        <p>Respect is the foundation of our community. Without it, constructive dialogue and inclusion are impossible. Here is what we mean by “be respectful” in practice.</p>
+
+        <h3>2.1 Treat Others as You Would Like to Be Treated</h3>
+        <p>Assume good faith when you can. Not every comment you disagree with is made in bad faith; not every mistake is malicious. Before responding harshly, consider whether a calmer or more clarifying response would better serve the conversation. This does not mean you must agree with everyone—only that you engage in a way that preserves the possibility of productive exchange.</p>
+
+        <h3>2.2 No Slurs, Hate Speech, or Identity-Based Attacks</h3>
+        <p>We prohibit content that attacks, demeans, or incites hatred or discrimination against individuals or groups based on protected characteristics. These include but are not limited to:</p>
+        <ul>
+            <li>Race, ethnicity, or national origin</li>
+            <li>Religion or belief</li>
+            <li>Gender, gender identity, or expression</li>
+            <li>Sexual orientation</li>
+            <li>Disability (physical, sensory, cognitive, or mental health)</li>
+            <li>Age</li>
+            <li>Appearance or body size</li>
+            <li>Immigration or citizenship status</li>
+        </ul>
+        <p>This includes slurs, stereotypes, dehumanizing language, calls for exclusion or violence, and content that glorifies or promotes hate groups or ideologies. Context matters (e.g. educational or historical discussion may be permitted where clearly framed), but we err on the side of protecting people from harassment and hate.</p>
+
+        <h3>2.3 No Bullying, Name-Calling, or Sustained Personal Attacks</h3>
+        <p>You may strongly disagree with someone’s views. You may not use that disagreement as a license to insult, mock, or attack them personally. Repeatedly calling someone names, questioning their intelligence or character, or piling on in a way that is clearly intended to humiliate or silence them is not acceptable. “They started it” or “I was just joking” are not excuses for crossing this line.</p>
+
+        <h3>2.4 Respect Boundaries</h3>
+        <p>If someone asks you to stop a line of discussion, to stop contacting them, or to drop a topic, respect that. Continuing to pursue them or the topic after a clear request to stop can constitute harassment. This applies in comments, in direct or indirect messages if such features exist, and in any other interaction on or related to the platform.</p>
+
+        <div class="guidelines-tip">
+            <strong>Tip: Focus on the content, not the person.</strong>
+            You can disagree with an idea without attacking the individual. For example, instead of “You’re wrong and you don’t know what you’re talking about,” try “I see it differently—here’s why…” or “That doesn’t match what I’ve read; have you considered…?” Criticize arguments and evidence, not the person making them.
+        </div>
+
+        <div class="guidelines-example">
+            <strong>Example — Respectful disagreement:</strong> “I disagree with the conclusion in this post because the data from [source] suggests X. What do you think about that?” vs. <strong>Disrespectful:</strong> “This is stupid and anyone who believes it is an idiot.”
+        </div>
+
+        <h2>3. Keep Discussions Constructive</h2>
+        <p>We encourage debate and a wide range of opinions. To keep discussions productive and useful for everyone, we expect the following.</p>
+
+        <h3>3.1 Engage with the Substance</h3>
+        <p>When you reply to a post or comment, engage with what was actually said. Add information, ask clarifying questions, or offer a different perspective with reasoning. Avoid responses that add nothing (e.g. “This,” “So much this,” “Nobody cares”) or that only express contempt without substance.</p>
+
+        <h3>3.2 Avoid Derailing and Bad-Faith Tactics</h3>
+        <p>Do not deliberately derail threads with off-topic rants, excessive trolling, or “strawman” arguments (misrepresenting someone’s position to make it easier to attack). Do not use whataboutism, sealioning (repeatedly demanding evidence or answers in a way that burdens the other person), or other tactics whose primary purpose is to frustrate or harass rather than to discuss.</p>
+
+        <h3>3.3 No Spam or Flooding</h3>
+        <p>Do not post the same or nearly identical content repeatedly across threads or over time. Do not flood a thread or a user’s activity with a high volume of posts or comments in a short period in a way that disrupts normal use. Such behaviour may be treated as spam and removed; repeated violations may lead to restrictions or bans.</p>
+
+        <h3>3.4 No Unauthorized Advertising or Promotion</h3>
+        <p>Do not use the platform primarily to advertise, promote products or services, or recruit (e.g. for commercial projects, multi-level marketing, or unrelated communities) unless we have explicitly provided a channel or permission for that. Occasional, relevant sharing of your own work or a useful resource in context is generally fine; turning the space into a billboard is not.</p>
+
+        <p>Moderators may warn, collapse, or remove comments that don’t meet these standards. Repeated violations may result in action against the account, including temporary or permanent restrictions.</p>
+
+        <h2>4. Content Standards: What You Can and Cannot Post</h2>
+        <p>We allow a broad range of content but draw clear lines where necessary to keep the community safe and legal. Below is a detailed breakdown.</p>
+
+        <h3>4.1 What’s Allowed</h3>
+        <ul>
+            <li><strong>Original thoughts, questions, and constructive feedback</strong> — Your own ideas, experiences, and opinions, and respectful questions or feedback that move the conversation forward.</li>
+            <li><strong>Relevant links and citations</strong> — Links to articles, sources, or resources that add value to the discussion, as long as they are not spam, deceptive, or harmful. When possible, provide a short description so others know what they’re clicking.</li>
+            <li><strong>Humour and satire</strong> — Jokes and satire are welcome when they do not target individuals or groups in a harassing or hateful way. If the “joke” relies on demeaning someone’s identity or inciting harm, it’s not acceptable.</li>
+            <li><strong>Mature themes</strong> — Thoughtful discussion of mature or difficult topics (e.g. politics, religion, mental health) can be acceptable when it’s non-graphic, contextually appropriate, and not used to harass or spread harmful misinformation.</li>
+        </ul>
+
+        <h3>4.2 What’s Not Allowed — Detailed</h3>
+
+        <p><strong>Illegal content.</strong> Do not post content that promotes, depicts, or facilitates illegal activity. This includes but is not limited to: violence, fraud, theft, drug trafficking, exploitation (including sexual exploitation of minors), terrorism, or evasion of law enforcement. We may report such content to authorities where required by law or policy.</p>
+
+        <p><strong>Harassment.</strong> We do not allow harassment in any form. This includes:</p>
+        <ul>
+            <li><strong>Threats</strong> — Explicit or implicit threats of violence, harm, or other serious consequences directed at a person or group.</li>
+            <li><strong>Doxxing</strong> — Sharing someone’s private or identifying information (e.g. real name, address, phone number, workplace, private photos) without their consent, with the intent to expose them to harm or unwanted contact.</li>
+            <li><strong>Stalking or persistent targeting</strong> — Following someone across threads, accounts, or platforms to criticize, mock, or pressure them, or to encourage others to do so.</li>
+            <li><strong>Encouraging others to harass</strong> — Calling for or coordinating harassment, brigading, or “pile-ons” against an individual or group.</li>
+            <li><strong>Unwanted sexual attention</strong> — Sexual comments, advances, or imagery directed at someone who has not consented.</li>
+        </ul>
+        <p>One incident may be enough to warrant action; repeated or severe harassment will result in serious consequences, including permanent bans.</p>
+
+        <p><strong>Hate speech.</strong> As outlined in section 2, we do not allow content that attacks or demeans people based on protected characteristics, or that promotes hateful ideologies or groups. We do not permit coded or dog-whistle language used to evade this rule.</p>
+
+        <p><strong>Graphic violence or gore.</strong> Do not post gratuitous, shock, or glorified violence. Graphic descriptions or images of real or realistic violence, gore, or death are not allowed. Discussion of violence in a non-graphic, contextual way (e.g. news, history, fiction) may be acceptable where it adds to the conversation and is not sensationalized.</p>
+
+        <p><strong>Sexual content.</strong> We do not allow pornographic or sexually explicit content. Mature discussions that are non-graphic and contextually appropriate (e.g. in a thread about health or relationships) may be permitted. When in doubt, err on the side of not posting.</p>
+
+        <p><strong>Self-harm and suicide.</strong> Do not post content that promotes or glorifies self-harm or suicide. We may allow supportive, informational, or crisis-resource content where it is clearly intended to help and not to encourage harm. We may remove or restrict content that we believe could increase risk to vulnerable individuals.</p>
+
+        <p><strong>Misinformation.</strong> We do not allow the deliberate spread of demonstrably false information that could cause serious harm—for example, false health claims that could lead to injury or death, or false information that could lead to violence or discrimination. Honest mistakes, speculation, or good-faith debate are different; we focus on clear, harmful misinformation spread with intent or recklessness.</p>
+
+        <p><strong>Impersonation.</strong> Do not pretend to be another person, brand, or entity in a way that could mislead others. Parody or satire accounts should be clearly distinguishable (e.g. in the profile or username) so that people are not deceived.</p>
+
+        <p>We may remove content that does not meet these standards and take action against the account, including warnings, temporary restrictions, or permanent bans. We may also remove content that does not explicitly violate these rules but that we determine is otherwise harmful to the community or the platform.</p>
+
+        <h2>5. Usernames, Profiles, and Identity</h2>
+        <p>Your username and profile are how others see you. They must not be used to harass, mislead, or impersonate.</p>
+        <ul>
+            <li><strong>Accuracy</strong> — Choose a username and profile that do not mislead others about who you are. If you operate a parody, satire, or fan account, make it clear in your profile or username so people are not deceived.</li>
+            <li><strong>No hate or harassment</strong> — Do not use usernames, display names, or profile imagery that are hateful, harassing, or that target individuals or groups. We may require you to change them or may suspend the account.</li>
+            <li><strong>No impersonation</strong> — Do not use a name or image that implies you are someone else (a real person, brand, or organization) unless you have permission or it is clearly parody/satire.</li>
+            <li><strong>One identity, no ban evasion</strong> — Do not create multiple accounts to evade a ban, to manipulate voting or engagement, or to harass people. We treat ban evasion seriously and may extend restrictions to new accounts we link to you.</li>
+        </ul>
+        <p>We may ask you to change a username or profile, or we may suspend or terminate accounts that violate these rules.</p>
+
+        <h2>6. Intellectual Property and Attribution</h2>
+        <p>Respect the work of others. Only post content you have the right to use.</p>
+        <ul>
+            <li><strong>Ownership and permission</strong> — Do not upload or paste copyrighted material (e.g. long articles, books, paywalled content, substantial code, or images) without permission or a clear legal exception (e.g. short quotes, fair use, or content under an open license). When in doubt, link to the original and summarize rather than reproducing large portions.</li>
+            <li><strong>Attribution</strong> — When you use someone else’s work (e.g. images, quotes, code snippets), give credit in a way that is clear and appropriate (e.g. name, link, or license).</li>
+            <li><strong>Reporting infringement</strong> — If you believe your work has been used without permission, see our <a href="/terms">Terms of Service</a> and contact us with the relevant details so we can handle it in line with our policies and applicable law.</li>
+        </ul>
+
+        <h2>7. Safety and Reporting</h2>
+        <p>Your safety and the safety of others matter. We rely on you to help us identify violations.</p>
+        <h3>7.1 How to Report</h3>
+        <ul>
+            <li><strong>Use the report option</strong> — Where available, use the “Report” or similar option on the relevant post or comment. This helps us find and review the content quickly.</li>
+            <li><strong>Contact us</strong> — You can also contact us via our <a href="/contact">Contact</a> page. Include as much context as possible: link to the content, screenshot if relevant, your username if you’re reporting as a user, and a short description of why you believe it violates the guidelines.</li>
+            <li><strong>Include context</strong> — The more context we have (e.g. how the content affected you, whether it’s part of a pattern), the better we can assess and respond. We may not share the outcome with you in every case, but we do take reports seriously.</li>
+        </ul>
+        <h3>7.2 Emergencies</h3>
+        <p>If you are in immediate danger, contact your local emergency services (e.g. 911 in the US). We are not a substitute for law enforcement or emergency help. If you have evidence of a crime or a threat to safety, we encourage you to report it to the appropriate authorities as well as to us.</p>
+
+        <h2>8. Enforcement: What to Expect</h2>
+        <p>We aim to be fair and consistent. How we respond depends on the severity and context of the violation, the user’s history, and any other relevant factors. The following are the types of action we may take; this list is not exhaustive.</p>
+
+        <h3>8.1 Warning</h3>
+        <p>A clear message that something you did broke the guidelines and that repeated violations may lead to further action. Warnings are often used for first-time or minor violations where we believe the user can correct their behaviour. They may be sent via in-product notification, email, or both.</p>
+
+        <h3>8.2 Content Removal</h3>
+        <p>We may delete or hide the specific post or comment that violates the guidelines. The user may or may not receive a warning at the same time, depending on context and history.</p>
+
+        <h3>8.3 Temporary Restriction</h3>
+        <p>We may temporarily limit your ability to post, comment, or use certain features (e.g. messaging, profile edits) for a set period. The length of the restriction will depend on the violation and your history. You will typically be informed of the reason and the duration.</p>
+
+        <h3>8.4 Permanent Ban</h3>
+        <p>We may permanently remove your access to the platform. This is typically reserved for serious violations (e.g. threats, hate speech, doxxing, sexual exploitation, repeated severe harassment) or for repeated violations after warnings or temporary restrictions. We may also ban accounts that we identify as created to evade a previous ban. Bans may apply to your account and, where we can reasonably do so, to evasive new accounts.</p>
+
+        <h3>8.5 When We Skip a Warning</h3>
+        <p>In serious cases we may not issue a warning before removing content or restricting an account. Examples include clear threats, doxxing, child sexual exploitation material, or other content that poses an immediate risk. We may also skip a warning when a user has already been warned or restricted and continues to violate the guidelines.</p>
+
+        <h3>8.6 Your Responsibility</h3>
+        <p>It is your responsibility to read and follow these guidelines. Ignorance of the rules is not an excuse. If you are unsure whether something is allowed, err on the side of caution or ask us before posting.</p>
+
+        <h2>9. Appeals</h2>
+        <p>If you believe we made a mistake—for example, your content was removed or your account was restricted in error—you may appeal.</p>
+        <h3>9.1 How to Appeal</h3>
+        <ul>
+            <li>Contact us through our <a href="/contact">Contact</a> page.</li>
+            <li>Clearly state that you are appealing a moderation decision.</li>
+            <li>Include relevant details: your username, a link to or description of the content (if applicable), the approximate date, and a brief explanation of why you believe the decision was wrong (e.g. misunderstanding of context, mistaken identity).</li>
+        </ul>
+        <h3>9.2 What Happens Next</h3>
+        <p>We will review your appeal as quickly as we can. We may ask for additional information. After review, we will uphold, reverse, or modify the decision and inform you of the outcome where appropriate. Our decision after review is final.</p>
+        <h3>9.3 Abuse of the Appeals Process</h3>
+        <p>Appeals are for good-faith disputes about moderation decisions. Abusive, threatening, or repeated frivolous appeals may result in further action, including extended restrictions or a permanent ban. Do not use the appeal process to harass staff or to repeatedly demand reconsideration of a decision that has already been reviewed.</p>
+
+        <h2>10. Moderators and Staff</h2>
+        <p>Moderators and staff enforce these guidelines and help keep the community running. They have the authority to:</p>
+        <ul>
+            <li>Remove or hide content that violates the guidelines.</li>
+            <li>Warn users, apply temporary restrictions, or recommend or apply permanent bans.</li>
+            <li>Lock or limit comments on a thread when necessary (e.g. to stop harassment or spam, or to preserve a constructive discussion).</li>
+            <li>Pin or highlight messages when appropriate (e.g. official announcements or clarifications).</li>
+        </ul>
+        <p>Moderators and staff are expected to act fairly, consistently, and in line with these guidelines. They are not permitted to use their role to favour friends, punish critics, or otherwise act in a biased or abusive manner. If you believe a moderator or staff member has acted inappropriately, contact us via the <a href="/contact">Contact</a> page with as much detail as possible. We will look into it and take appropriate action.</p>
+
+        <h2>11. Platform-Specific Notes</h2>
+        <p>These guidelines apply across 3Z0. In addition:</p>
+        <ul>
+            <li><strong>Blog posts and articles</strong> — Content published by 3Z0 or by authorized authors is subject to the same standards. Comments on blog posts must follow these guidelines; we may remove comments that violate them or that are off-topic in a disruptive way.</li>
+            <li><strong>User profiles</strong> — Profile information, bios, and any user-generated content on profiles must comply with these guidelines. Harassing, hateful, or misleading profile content may result in removal or account action.</li>
+            <li><strong>Contact and support</strong> — When you contact us (e.g. via the contact form or support channels), we expect the same respect. Abusive, threatening, or spammy messages to staff may result in account action and may be reported to authorities where appropriate.</li>
+        </ul>
+
+        <h2>12. Summary: The Golden Rules</h2>
+        <ul>
+            <li><strong>Be respectful.</strong> No harassment, hate speech, or bullying. Focus on content, not the person.</li>
+            <li><strong>Keep it constructive.</strong> Add value to the conversation; don’t spam, troll, or derail.</li>
+            <li><strong>Respect intellectual property.</strong> Post only what you’re allowed to use; give credit when due.</li>
+            <li><strong>Don’t endanger anyone.</strong> No impersonation, doxxing, or threats.</li>
+            <li><strong>Report bad behaviour.</strong> We take reports seriously and rely on the community to help us enforce these guidelines.</li>
+        </ul>
+        <p>Thank you for helping make 3Z0 a place where everyone can learn and connect. If you have questions about these guidelines, reach out via our <a href="/contact">Contact</a> page.</p>
+    </main>
+
+    <div id="footer-container"></div>
+
+    <button class="theme-toggle" aria-label="Toggle theme">
+        <i class="fas fa-moon"></i>
+    </button>
+
+    <script src="/js/theme.js"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/js/cookie-consent.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/layout.js"></script>
+    <script src="/js/analytics.js"></script>
+    <script src="/js/notifications-loader.js?v=1.2.3" defer></script>
+    <script src="/js/main.js"></script>
+    <script src="/js/announcements-banner.js"></script>
+    <script>
+    function hideLoadingScreen() {
+        const el = document.getElementById('loadingScreen');
+        if (el) {
+            el.classList.add('hidden');
+            setTimeout(() => el.classList.add('d-none'), 500);
+        }
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+        var chromeReady = (typeof loadSiteChrome === 'function') ? loadSiteChrome() : Promise.resolve();
+            if (typeof hideLoadingScreen === 'function') chromeReady.then(hideLoadingScreen).catch(hideLoadingScreen);
+        setTimeout(hideLoadingScreen, 5000);
+    });
+    </script>
+</body>
+</html>

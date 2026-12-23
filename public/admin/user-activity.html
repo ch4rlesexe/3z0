@@ -1,0 +1,127 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin User Activity - 3Z0 Blog</title>
+
+    <link rel="stylesheet" href="/style.css?v=1.2.3">
+    <link rel="stylesheet" href="/admin/admin.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="/admin/admin-reader.css">
+</head>
+<body>
+
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-content">
+            <div class="loading-logo">3Z0 Admin</div>
+            <div class="loading-spinner"></div>
+            <div class="loading-text">Loading Admin Panel...</div>
+        </div>
+    </div>
+
+    <div class="admin-container">
+
+        <button class="admin-menu-toggle" id="adminMenuToggle">
+            <i class="fas fa-bars"></i>
+        </button>
+
+
+        <div id="adminSidebarContainer"></div>
+
+
+        <div class="admin-main">
+
+            <div class="admin-header">
+                <h1>User Activity</h1>
+                <div class="admin-user">
+                    <span id="adminUserName">Admin</span>
+                    <a href="/" class="btn btn-outline text-none"><i class="fas fa-arrow-left"></i> Back to Site</a><button class="btn btn-outline" type="button" data-action="admin-logout">Logout</button>
+                </div>
+            </div>
+
+
+            <div class="page-content">
+                <div class="page-header">
+                    <h2>User Activity Dashboard</h2>
+                    <div class="activity-controls">
+                        <select id="activityPeriod" class="form-control">
+                            <option value="7">Last 7 Days</option>
+                            <option value="30" selected>Last 30 Days</option>
+                            <option value="90">Last 90 Days</option>
+                            <option value="365">Last Year</option>
+                        </select>
+                        <select id="activityType" class="form-control">
+                            <option value="overview" selected>Overview</option>
+                            <option value="individual">Individual User</option>
+                            <option value="collective">Collective Activity</option>
+                            <option value="timeline">Activity Timeline</option>
+                        </select>
+                        <div id="userSelectorContainer" class="form-control d-none">
+                            <input type="text" id="userSearchInput" placeholder="Search users..." class="form-control m-b-sm">
+                            <select id="userSelector" class="form-control select-h-120" size="5">
+                                <option value="">Select a user...</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+
+                <div id="overviewActivity" class="activity-section">
+                    <div class="activity-summary">
+                        <div class="summary-card">
+                            <h3>Total Users</h3>
+                            <div class="summary-number" id="totalUsersCount">-</div>
+                        </div>
+                        <div class="summary-card">
+                            <h3>Active Authors</h3>
+                            <div class="summary-number" id="activeAuthorsCount">-</div>
+                        </div>
+                        <div class="summary-card">
+                            <h3>Active Commenters</h3>
+                            <div class="summary-number" id="activeCommentersCount">-</div>
+                        </div>
+                        <div class="summary-card">
+                            <h3>Active Reactors</h3>
+                            <div class="summary-number" id="activeReactorsCount">-</div>
+                        </div>
+                        <div class="summary-card">
+                            <h3>Active Viewers</h3>
+                            <div class="summary-number" id="activeViewersCount">-</div>
+                        </div>
+                        <div class="summary-card">
+                            <h3>Total Time Spent</h3>
+                            <div class="summary-number" id="totalTimeSpent">-</div>
+                        </div>
+                    </div>
+
+                    <div class="activity-grid">
+                        <div class="chart-container">
+                            <h3>Most Active Users</h3>
+                            <div id="mostActiveUsersList" class="activity-list">
+
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <h3>Activity Trends</h3>
+                            <canvas id="activityTrendsChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+
+            </div>
+        </div>
+    </div>
+
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/admin/admin-common.js"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/admin/admin-actions.js"></script>
+    <script src="/admin/admin-sidebar.js"></script>
+    <script src="/admin/admin-user-activity.js"></script>
+</body>
+</html>

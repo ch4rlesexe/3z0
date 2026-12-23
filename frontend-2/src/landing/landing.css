@@ -1,0 +1,337 @@
+/* ─── Landing: the intelligence terminal ───────────────────────────────
+   Plain CSS on top of the Tailwind tokens in styles.css. Everything that
+   moves here moves with transform, opacity or clip; pointer-driven values
+   arrive as custom properties so React never re-renders for them.
+──────────────────────────────────────────────────────────────────────── */
+
+/* Opening headline: each line rises out of its own mask. */
+.line-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+.line {
+  display: block;
+  animation: line-up 1150ms var(--ease-out) var(--delay, 0ms) both;
+}
+@keyframes line-up {
+  from { transform: translateY(108%); }
+}
+html:not(.fonts-ready) .line { animation-play-state: paused; }
+
+/* Atmosphere over the WebGL stage: blue light pooling under the structure,
+   and a vignette that keeps the edges of the frame dark. */
+.atmos {
+  background:
+    radial-gradient(55% 42% at 50% 82%, color-mix(in srgb, var(--brand) 20%, transparent), transparent 72%),
+    radial-gradient(130% 95% at 50% 45%, transparent 52%, color-mix(in srgb, var(--bg) 88%, transparent) 100%);
+}
+.veil {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 90%, transparent) 0%, color-mix(in srgb, var(--bg) 62%, transparent) 30%, transparent 56%);
+}
+@media (max-width: 767px) {
+  .veil {
+    background: linear-gradient(0deg, color-mix(in srgb, var(--bg) 94%, transparent) 0%, color-mix(in srgb, var(--bg) 70%, transparent) 40%, transparent 66%);
+  }
+}
+
+/* The way down. */
+.scroll-line {
+  position: relative;
+  display: block;
+  width: 1px;
+  height: 38px;
+  overflow: hidden;
+  background: var(--line-strong);
+}
+.scroll-line::after {
+  content: '';
+  position: absolute;
+  left: -1px;
+  width: 3px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--signal);
+  box-shadow: 0 0 8px var(--signal);
+  animation: cue 2.2s var(--ease-in-out) infinite;
+}
+@keyframes cue {
+  0% { transform: translateY(-12px); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(40px); opacity: 0; }
+}
+
+/* Tags pinned to discovery nodes: a lead from the ring, then a chip. */
+.find-tag {
+  width: 0;
+  height: 0;
+  will-change: transform, opacity;
+}
+.find-lead {
+  position: absolute;
+  top: 0;
+  width: 26px;
+  height: 1px;
+  background: color-mix(in srgb, var(--signal) 65%, transparent);
+}
+.find-tag[data-side='right'] .find-lead { left: 11px; }
+.find-tag[data-side='left'] .find-lead { right: 11px; }
+.find-chip {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 330px;
+  padding: 7px 12px;
+  white-space: nowrap;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  box-shadow: 0 0 0 1px var(--line-strong), 0 14px 36px -14px rgb(0 0 0 / 0.85);
+  transform: translateY(-50%);
+  transition: box-shadow 200ms var(--ease-out);
+}
+.find-tag[data-side='right'] .find-chip { left: 40px; }
+.find-tag[data-side='left'] .find-chip { right: 40px; }
+.find-chip:hover,
+.find-chip:focus-visible {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--signal) 55%, transparent), 0 14px 36px -14px rgb(0 0 0 / 0.85);
+}
+
+/* ─── File cards ─────────────────────────────────────────────────────── */
+.file-card {
+  --mx: 0;
+  --my: 0;
+  --lx: 50%;
+  --ly: 50%;
+  isolation: isolate;
+  transition: box-shadow 300ms var(--ease-out);
+}
+/* A light that follows the pointer across the card. */
+.file-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(440px circle at var(--lx) var(--ly), color-mix(in srgb, var(--brand-bright) 13%, transparent), transparent 62%);
+  transition: opacity 300ms var(--ease-out);
+}
+.fv-move {
+  transition: transform 700ms var(--ease-out);
+  will-change: transform;
+}
+.brackets {
+  position: absolute;
+  inset: 10px;
+  z-index: 2;
+  pointer-events: none;
+}
+.brackets span {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+  transition: opacity 250ms var(--ease-out), transform 400ms var(--ease-out);
+}
+.brackets span:nth-child(1) { top: 0; left: 0; border-top: 1px solid var(--signal); border-left: 1px solid var(--signal); transform: translate(-6px, -6px); }
+.brackets span:nth-child(2) { top: 0; right: 0; border-top: 1px solid var(--signal); border-right: 1px solid var(--signal); transform: translate(6px, -6px); }
+.brackets span:nth-child(3) { bottom: 0; right: 0; border-bottom: 1px solid var(--signal); border-right: 1px solid var(--signal); transform: translate(6px, 6px); }
+.brackets span:nth-child(4) { bottom: 0; left: 0; border-bottom: 1px solid var(--signal); border-left: 1px solid var(--signal); transform: translate(-6px, 6px); }
+.file-card:has(a:focus-visible) .brackets span { opacity: 1; transform: none; }
+
+@media (hover: hover) and (pointer: fine) {
+  .file-card:hover {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand-bright) 34%, transparent), 0 34px 70px -34px rgb(0 0 0 / 0.85);
+  }
+  .file-card:hover::before { opacity: 1; }
+  .file-card:hover .fv-move { transform: translate3d(calc(var(--mx) * -10px), calc(var(--my) * -8px), 0) scale(1.035); }
+  .file-card:hover .brackets span { opacity: 1; transform: none; }
+  .file-card:hover .fv-sweep { animation: sweep-spin 3.6s linear infinite; }
+}
+@keyframes sweep-spin { to { transform: rotate(360deg); } }
+
+/* Faint scan lines over every visual, and a duotone for real photographs. */
+.fv-scan {
+  background: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.022) 0 1px, transparent 1px 3px);
+}
+.fv-photo { background: var(--brand); }
+.fv-photo img {
+  filter: grayscale(1) contrast(1.15) brightness(0.85);
+  mix-blend-mode: luminosity;
+}
+
+/* ─── Index rows ─────────────────────────────────────────────────────── */
+.index-row::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--brand-bright) 8%, transparent), transparent 65%);
+  transition: opacity 250ms var(--ease-out);
+}
+.index-row::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  pointer-events: none;
+  background: var(--signal);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 550ms var(--ease-out);
+}
+.index-title { transition: transform 300ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .index-row:hover::before { opacity: 1; }
+  .index-row:hover::after { transform: scaleX(1); }
+  .index-row:hover .index-title { transform: translateX(4px); }
+}
+
+/* ─── Research lab ───────────────────────────────────────────────────── */
+.lab-grid {
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(70% 60% at 65% 50%, #000, transparent);
+  mask-image: radial-gradient(70% 60% at 65% 50%, #000, transparent);
+  opacity: 0.7;
+}
+.lab-panel { --t: 0; }
+.lab-bar { transform: scaleX(var(--t, 0)); }
+/* SVG instruments keep their board ratio when the panel isn't aspect-locked. */
+.lab-panel svg { display: block; width: 100%; height: auto; max-height: 100%; }
+@media (min-width: 768px) {
+  .lab-panel svg { height: 100%; }
+}
+
+/* 01 Capture: each message draws in turn. */
+.cap-msg { --k: clamp(0, calc(var(--t) * var(--n) - var(--i)), 1); }
+.cap-line { stroke-dasharray: 1px; stroke-dashoffset: calc((1 - var(--k)) * 1px); }
+.cap-head,
+.cap-text { opacity: var(--k); }
+
+/* 03 Trace: the path to the fault draws, the bad allocation glows, then it crashes. */
+.flow-hot {
+  --k: clamp(0, calc(var(--t) * 4 - var(--i)), 1);
+  stroke-dasharray: 1px;
+  stroke-dashoffset: calc((1 - var(--k)) * 1px);
+}
+.flow-vuln { opacity: calc(0.55 + clamp(0, calc((var(--t) - 0.45) * 6), 1) * 0.45); }
+.flow-crash { opacity: calc(0.45 + clamp(0, calc((var(--t) - 0.7) * 6), 1) * 0.55); }
+.flow-crash-mark { opacity: clamp(0, calc((var(--t) - 0.8) * 8), 1); }
+
+/* 04 Disclosure: the timeline fills; each milestone lights as it is passed. */
+.disc-fill { transform: scaleX(var(--t)); }
+@media (max-width: 639px) {
+  /* Mobile uses a vertical rail (origin-top), so fill along Y. */
+  .disc-fill { transform: scaleY(var(--t)); }
+}
+.disc-node { opacity: calc(0.3 + clamp(0, calc((var(--t) - var(--at)) * 30 + 1), 1) * 0.7); }
+
+/* ─── Hand-off from the stage to the files ───────────────────────────── */
+.handoff {
+  background: linear-gradient(to bottom, transparent 0, var(--bg) 30svh);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line { animation: fade-in 300ms ease both; }
+  .scroll-line::after { animation: none; transform: translateY(14px); opacity: 1; }
+  .fv-move,
+  .brackets span,
+  .index-title { transition: none; }
+}
+
+/* ─── Hand-off: file IDs travel from their nodes into the cards ──────── */
+.handoff-wire,
+.handoff-trace {
+  fill: none;
+  stroke: var(--signal);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  opacity: 0;
+}
+.handoff-wire {
+  stroke-width: 1;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.handoff-trace {
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--signal) 70%, transparent));
+}
+.handoff-flyer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  opacity: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--signal);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--signal) 55%, transparent);
+  will-change: transform, opacity;
+}
+
+/* The still drawing (no WebGL) rises out of the dark under the headline. */
+.stack-still {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 46%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 46%);
+}
+
+/* ─── Archive (/blog) ────────────────────────────────────────────────── */
+/* Desk tiles: the "+" (show this desk too) appears on hover or focus, and always on touch screens. */
+.desk-add { opacity: 0; }
+.desk-tile-wrap:hover .desk-add,
+.desk-add:focus-visible { opacity: 1; }
+@media (hover: none) {
+  .desk-add { opacity: 1; }
+}
+/* When the shelf is wider than the screen it scrolls sideways; the edge with more to see fades. */
+.desk-strip {
+  --fade-l: 0px;
+  --fade-r: 0px;
+  mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+}
+.desk-strip[data-fade-left] { --fade-l: 32px; }
+.desk-strip[data-fade-right] { --fade-r: 32px; }
+
+/* Desk glyphs: still until their tile is hovered or picked. */
+.dg .dg-sweep { transform-box: view-box; transform-origin: 16px 16px; }
+.dg .dg-l2,
+.dg .dg-l3 { transition: transform 320ms var(--ease-out); }
+.dg .dg-pulse { stroke-dasharray: 0.22 1; stroke-dashoffset: 0.22; stroke-width: 2.2; opacity: 0; }
+.dg .dg-hijack { stroke-dasharray: 0.14 0.08; }
+.desk-tile:is(:hover, [data-on]) .dg-sweep { animation: dg-spin 2.6s linear infinite; }
+.desk-tile:is(:hover, [data-on]) .dg-blip { animation: dg-ping 2.6s linear infinite; }
+.desk-tile:is(:hover, [data-on]) .dg-pulse { opacity: 1; animation: dg-run 1.5s linear infinite; }
+.desk-tile:is(:hover, [data-on]) .dg-slide { animation: dg-shift 1.8s var(--ease-in-out) infinite; }
+.desk-tile:is(:hover, [data-on]) .dg-packet { animation: dg-send 1.5s linear infinite; }
+.desk-tile:is(:hover, [data-on]) .dg-blink { animation: dg-blink 1.3s ease-in-out infinite; }
+.desk-tile:is(:hover, [data-on]) .dg-hijack { animation: dg-march 0.9s linear infinite; }
+.desk-tile:is(:hover, [data-on]) .dg-l2 { transform: translateY(1.5px); }
+.desk-tile:is(:hover, [data-on]) .dg-l3 { transform: translateY(3px); }
+@keyframes dg-spin { to { transform: rotate(360deg); } }
+@keyframes dg-ping { 0%, 8% { opacity: 1; } 40%, 100% { opacity: 0.25; } }
+@keyframes dg-run { from { stroke-dashoffset: 0.22; } to { stroke-dashoffset: -1; } }
+@keyframes dg-shift { 50% { transform: translateX(3px); } }
+@keyframes dg-send {
+  0% { transform: translateX(-3px); opacity: 0; }
+  15%, 80% { opacity: 1; }
+  100% { transform: translateX(9px); opacity: 0; }
+}
+@keyframes dg-blink { 50% { opacity: 0.12; } }
+@keyframes dg-march { to { stroke-dashoffset: -0.44; } }
+@media (prefers-reduced-motion: reduce) {
+  .dg * { animation: none !important; transition: none !important; }
+}

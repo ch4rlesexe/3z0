@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<!--
+  FALLBACK ONLY — production post pages are rendered from views/blog-post.ejs.
+  Keep data-action handlers and asset list aligned with the EJS template when editing.
+  Shared delegated actions live in /js/blog-post-actions.js and /js/image-lightbox.js.
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Blog Post - 3Z0</title>
+    <meta name="description" content="Read our latest articles on technology, design, and innovation.">
+    <meta name="keywords" content="blog, technology, design, innovation">
+    <meta name="author" content="3Z0 Team">
+
+    <link rel="icon" type="image/png" href="/assets/nobg.png">
+
+    <link rel="stylesheet" href="/style.css?v=1.2.3">
+    <link rel="stylesheet" href="/blog-post.css?v=11">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+    <script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>
+    <script src="/js/quill-divider.js?v=4"></script>
+
+    <script>
+        // Prevent flash by applying theme immediately
+        (function() {
+            const theme = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+
+        // Start API requests before the rest of the page finishes loading
+        (function () {
+            var postId = window.location.pathname.split('/').filter(Boolean).pop();
+            if (!postId) return;
+            var opts = { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } };
+            var enc = encodeURIComponent(postId);
+            window.__blogPostEarlyFetch = {
+                postId: postId,
+                post: fetch('/api/posts/id/' + enc, opts),
+                comments: fetch('/api/posts/' + enc + '/comments?limit=20&offset=0&sort=newest', opts),
+                reactions: fetch('/api/posts/' + enc + '/reactions', opts)
+            };
+        })();
+    </script>
+</head>
+<body>
+
+    <div id="navbar-container"></div>
+
+    <main class="main-content">
+        <div class="container">
+            <div class="blog-post-container">
+                <div class="blog-post-header">
+                    <nav class="breadcrumb">
+                        <a href="/" class="text-none">Home</a> / 
+                        <a href="/blog" class="text-none">Blog</a> / 
+                        <span id="post-title-breadcrumb">Post</span>
+                    </nav>
+                </div>
+
+                <article class="blog-post" id="blog-post-content">
+                    <div class="loading">
+                        <i class="fas fa-spinner fa-spin"></i>
+                        <p>Loading post...</p>
+                    </div>
+                </article>
+
+                <div class="blog-post-footer">
+                    <a href="/blog" class="btn btn-outline">
+                        <i class="fas fa-arrow-left"></i> Back to Blog
+                    </a>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div
+        id="editPostModal"
+        class="blog-edit-modal d-none"
+        aria-hidden="true"
+        role="dialog"
+        aria-labelledby="editPostTitleLabel"
+    >
+        <div class="blog-edit-modal-content">
+            <div class="blog-edit-modal-header">
+                <div class="blog-edit-modal-title">
+                    <span class="blog-edit-badge"><i class="fas fa-pen"></i> Post editor</span>
+                    <h2 id="editPostTitleLabel">Edit your post</h2>
+                    <p class="blog-edit-subtitle">Tweak the details, update the content, or archive this article.</p>
+                </div>
+                <button type="button" class="blog-edit-close-btn" data-action="close-edit-post-modal" aria-label="Close edit dialog">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="editPostForm" class="blog-edit-form">
+                <div class="blog-edit-grid">
+                    <div class="blog-edit-main">
+                        <div class="form-group">
+                            <label for="editPostTitle">Title</label>
+                            <input type="text" id="editPostTitle" placeholder="Write a clear, descriptive headline" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="editPostExcerpt">Excerpt</label>
+                            <textarea id="editPostExcerpt" rows="2" maxlength="300" placeholder="Short summary shown in lists and previews"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="editPostEditor">Content</label>
+                            <button type="button" class="btn btn-sm btn-outline m-b-8" data-action="trigger-editor-image-picker">
+                                <i class="fas fa-image"></i> Insert image into content
+                            </button>
+                            <div id="editPostEditor" class="blog-edit-quill"></div>
+                            <p class="blog-edit-help">Enter = new paragraph. Shift+Enter = soft line break. Toolbar <strong>―</strong> = horizontal divider.</p>
+                        </div>
+                    </div>
+                    <div class="blog-edit-sidebar">
+                        <div class="form-group">
+                            <label for="editPostCategory">Category</label>
+                            <select id="editPostCategory" required>
+                                <option value="">Select a category</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="editPostStatus">Status</label>
+                            <select id="editPostStatus" required>
+                                <option value="draft">Draft</option>
+                                <option value="published">Published</option>
+                                <option value="archived">Archived</option>
+                            </select>
+                            <p class="blog-edit-help">
+                                <strong>Archived</strong> hides this post from the main blog but keeps it accessible via a direct link.
+                            </p>
+                        </div>
+                        <div class="form-group">
+                            <label for="editPostTags">Tags</label>
+                            <input type="text" id="editPostTags" placeholder="e.g. javascript, design, backend">
+                            <p class="blog-edit-help">Separate tags with commas to improve discoverability.</p>
+                        </div>
+                        <div class="form-group">
+                            <label for="editPostImage">Featured image / banner</label>
+                            <input type="file" id="editPostImage" accept="image/*">
+                            <div id="editPostImagePreview" class="m-t-12 p-12 br-8 d-flex ai-center jc-center gap-8 b-1-white-1 min-h-64">
+                                <i class="fas fa-image"></i>
+                                <span>No image selected</span>
+                            </div>
+                            <button type="button" id="removeEditPostImageBtn" class="btn btn-sm btn-outline d-none m-t-8" data-action="remove-edit-post-image">
+                                Remove image
+                            </button>
+                        </div>
+
+                        <div class="form-group d-none b-1-white-1 p-16 br-8 m-b-32" id="coauthorSection">
+                            <label class="fw-bold m-b-16 d-block">Manage Co-Authors</label>
+                            <div id="coauthorList" class="m-b-24"></div>
+                            <div class="d-flex gap-12 ai-center">
+                                <input type="text" id="newCoauthorUsername" class="form-control min-h-42 flex-1" placeholder="Search contributors..." autocomplete="off">
+                                <button type="button" class="btn btn-sm btn-primary p-8-24" data-action="add-coauthor-from-modal">Add</button>
+                            </div>
+                            <p class="blog-edit-help m-t-16">Co-authors can edit content, tags, but cannot publish or delete.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="blog-edit-modal-actions">
+                    <button type="button" class="btn btn-outline" data-action="close-edit-post-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i>
+                        Save changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="footer-container"></div>
+
+    <button class="theme-toggle" aria-label="Toggle theme">
+        <i class="fas fa-moon"></i>
+    </button>
+
+    <script src="/js/theme.js"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/js/cookie-consent.js"></script>
+    <script src="/js/analytics.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/mentions.js"></script>
+    <script src="/js/notifications-loader.js?v=1.2.3" defer></script>
+    <script src="/js/notifications-toast.js"></script>
+    <script src="/js/auth-prompt.js"></script>
+    <script src="/js/emoji-picker.js"></script>
+    <script src="/js/delegated-actions.js"></script>
+    <script src="/js/coauthor-manager.js"></script>
+    <script src="/js/layout.js"></script>
+    <script src="/js/blog-post-page.js?v=1"></script>
+    <script src="/js/blog-post-actions.js"></script>
+    <script src="/js/image-lightbox.js?v=1"></script>
+    <script src="/js/main.js"></script>
+    <script src="/js/announcements-banner.js"></script>
+    <script>
+
+    async function addCoauthor() {
+        if (window.coAuthorManager) {
+            await window.coAuthorManager.addCoauthor();
+        }
+    }
+    async function addCoauthorFromModal() {
+        return addCoauthor();
+    }
+    window.addCoauthorFromModal = addCoauthorFromModal;
+
+    async function removeCoauthor(postId, userId) {
+        if (window.coAuthorManager) {
+            await window.coAuthorManager.removeCoauthor(userId);
+        }
+    }
+
+    /**
+     * Wire the comment form after it exists in the DOM (injected by loadBlogPost).
+     * A fixed setTimeout was unreliable: slow loads meant no submit handler → clicks did nothing.
+     */
+    function initCommentFormIfPresent() {
+        const commentForm = document.getElementById('comment-form');
+        if (!commentForm || commentForm.dataset.commentFormInit === '1') return;
+        const commentTextarea = document.getElementById('comment-content');
+        const charCount = commentForm.querySelector('.char-count');
+        if (!commentTextarea || !charCount) return;
+        commentForm.dataset.commentFormInit = '1';
+
+        const boldBtn = document.getElementById('ctb-bold');
+        const italicBtn = document.getElementById('ctb-italic');
+        const codeBtn = document.getElementById('ctb-code');
+        const linkBtn = document.getElementById('ctb-link');
+        const emojiBtn = document.getElementById('ctb-emoji');
+        if (boldBtn) boldBtn.addEventListener('click', () => ctbWrap('**', '**'));
+        if (italicBtn) italicBtn.addEventListener('click', () => ctbWrap('*', '*'));
+        if (codeBtn) codeBtn.addEventListener('click', () => ctbWrap('`', '`'));
+        if (linkBtn) linkBtn.addEventListener('click', ctbLink);
+        if (emojiBtn) emojiBtn.addEventListener('click', ctbEmoji);
+
+        commentTextarea.addEventListener('keydown', (e) => {
+            if (isCommentsLocked(window.currentPost && window.currentPost.comments_locked)) {
+                e.preventDefault();
+                return;
+            }
+            if (e.ctrlKey || e.metaKey) {
+                if (e.key === 'b') { e.preventDefault(); ctbWrap('**', '**'); }
+                if (e.key === 'i') { e.preventDefault(); ctbWrap('*', '*'); }
+                if (e.key === 'k') { e.preventDefault(); ctbLink(); }
+            }
+        });
+
+        commentTextarea.addEventListener('input', function onCommentInput() {
+            charCount.textContent = `${this.value.length}/1000`;
+        });
+
+        commentForm.addEventListener('submit', async function onCommentSubmit(e) {
+            e.preventDefault();
+
+            if (window.currentPost && window.currentPost.comments_locked) {
+                if (window.toast) window.toast.error('Comments are locked on this post');
+                return;
+            }
+
+            const content = commentTextarea.value.trim();
+            if (!content) {
+                await window.authPrompt.toastAlertSafe('Please enter a comment.', { title: 'Comment' });
+                return;
+            }
+
+            if (!(await window.authPrompt.ensureSignedIn('You need an account to post a comment.'))) return;
+
+            try {
+                const postId = window.location.pathname.split('/').pop();
+                const mentions = window.mentionSystem ? window.mentionSystem.extractMentions(content) : [];
+
+                const response = await fetch(`/api/posts/${postId}/comments`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ content, mentions })
+                });
+
+                if (response.ok) {
+                    commentTextarea.value = '';
+                    charCount.textContent = '0/1000';
+                    loadComments();
+                    if (window.toast && window.toast.success) window.toast.success('Comment posted successfully!');
+                } else {
+                    const error = await response.json().catch(() => ({}));
+                    await window.authPrompt.handleRestrictedApiError(response, error, 'You need an account to post a comment.');
+                }
+            } catch (_) {
+                if (window.toast && window.toast.error) window.toast.error('Failed to post comment');
+                else void window.authPrompt.toastAlertSafe('Failed to post comment.', { title: 'Error' });
+            }
+        });
+    }
+
+    // Function to load blog post content
+    async function loadBlogPost() {
+        const postId = window.location.pathname.split('/').pop();
+        const contentContainer = document.getElementById('blog-post-content');
+        const fetchOpts = { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } };
+        const early = window.__blogPostEarlyFetch;
+
+        let postFetch;
+        let commentsFetch;
+        let reactionsFetch;
+        if (early && String(early.postId) === String(postId)) {
+            postFetch = early.post;
+            commentsFetch = early.comments;
+            reactionsFetch = early.reactions;
+            window.__blogPostEarlyFetch = null;
+        } else {
+            postFetch = fetch(`/api/posts/id/${postId}`, fetchOpts);
+            commentsFetch = fetch(`/api/posts/${postId}/comments?limit=${COMMENTS_PAGE_SIZE}&offset=0&sort=${currentCommentSort}`, fetchOpts);
+            reactionsFetch = fetch(`/api/posts/${postId}/reactions`, fetchOpts);
+        }
+
+        const authTask = syncBlogAuthUser();
+
+        try {
+            const response = await postFetch;
+            const data = await response.json();
+
+            if (response.ok && data.post) {
+                const post = data.post;
+                post.comments_locked = isCommentsLocked(post.comments_locked);
+
+                // Store globally for use in other functions
+                window.currentPost = post;
+                window.currentUser = data.user || null;
+
+                // Reading time (strip HTML, ~200 wpm)
+                const text = (post.content || '').replace(/<[^>]+>/g, ' ');
+                const wordCount = text.trim().split(/\s+/).filter(Boolean).length;
+                const readMin = Math.max(1, Math.ceil(wordCount / 200));
+                const readTimeHtml = `<span class="reading-time"><i class="fas fa-clock"></i> ${readMin} min read</span>`;
+
+                // Update page title and meta
+                document.title = `${post.title} - 3Z0 Blog`;
+                document.getElementById('post-title-breadcrumb').textContent = post.title;
+
+                const postUrl = window.location.href;
+                const shareTitle = encodeURIComponent(post.title || '');
+                const shareEncUrl = encodeURIComponent(postUrl);
+
+                // Every scalar that originates from the post row is user
+                // controlled (title/excerpt/category/author/etc.) — we MUST
+                // escape before interpolating back into an innerHTML template,
+                // because the server-side sanitizer only protects rich HTML
+                // content, not these plaintext fields.
+                const safeCategory = escapeHtml(String(post.category || ''));
+                const publishSource = post.published_at || post.created_at;
+                const safePublishDate = escapeHtml(publishSource ? new Date(publishSource).toLocaleDateString() : '');
+                const updatedMs = post.updated_at ? new Date(post.updated_at).getTime() : 0;
+                const publishMs = publishSource ? new Date(publishSource).getTime() : 0;
+                const showEdited = updatedMs && publishMs && (updatedMs - publishMs > 60 * 1000);
+                const safeEditedDate = showEdited
+                    ? escapeHtml(new Date(post.updated_at).toLocaleDateString())
+                    : '';
+                const safeAuthorUsername = encodeURIComponent(String(post.author_username || ''));
+                const safeAuthorDisplay = escapeHtml(String(post.author_username || 'Admin'));
+                const safeTitle = escapeHtml(String(post.title || ''));
+                const safeExcerpt = post.excerpt ? escapeHtml(String(post.excerpt)) : '';
+                const safeViewCount = Number(post.view_count) || 0;
+                const postIdNum = Number(post.id) || 0;
+
+                const rawImg = normalizePostImageUrl(post.featured_image || post.image_url || '');
+                const isSafeImg = rawImg && /^(https?:|\/)/i.test(rawImg) && !/["'<>]/.test(rawImg);
+                const safeImg = isSafeImg ? rawImg : '';
+
+                const coauthorsHtml = (post.coauthors && post.coauthors.length > 0)
+                    ? post.coauthors.map(c => {
+                        const u = encodeURIComponent(String(c.username || ''));
+                        const d = escapeHtml(String(c.display_name || c.username || ''));
+                        return `<a href="/user/${u}" class="post-coauthor-link">${d}</a>`;
+                    }).join(', ')
+                    : '';
+
+                const relatedPostsHtml = (post.related_posts && post.related_posts.length)
+                    ? post.related_posts.map(r => {
+                        const slugOrId = encodeURIComponent(String(r.slug || r.id || ''));
+                        const rt = escapeHtml(String(r.title || 'Post'));
+                        const rexcerpt = escapeHtml(String(r.excerpt || '').slice(0, 100));
+                        const rimg = escapeHtml(String(r.featured_image || '/assets/default-post.svg'));
+                        const rcat = escapeHtml(String(r.category || 'General'));
+                        return `<li class="related-post-card">
+                            <a href="/blogs/${slugOrId}" class="related-post-card-link">
+                                <div class="related-post-card-media">
+                                    <img src="${rimg}" alt="" loading="lazy" decoding="async" data-fallback-src="/assets/default-post.svg" />
+                                </div>
+                                <div class="related-post-card-body">
+                                    <span class="related-post-card-category">${rcat}</span>
+                                    <h5>${rt}</h5>
+                                    ${rexcerpt ? `<p>${rexcerpt}</p>` : ''}
+                                </div>
+                            </a>
+                        </li>`;
+                    }).join('')
+                    : '';
+
+                // Render post content
+                contentContainer.innerHTML = `
+                    <header class="post-header">
+                        <div class="post-meta">
+                            <span class="category">${safeCategory}</span>
+                            <span class="date"><i class="fas fa-calendar"></i> ${safePublishDate}</span>
+                            ${safeEditedDate ? `<span class="date date-edited"><i class="fas fa-pen"></i> Updated ${safeEditedDate}</span>` : ''}
+                            ${readTimeHtml}
+                            <span class="author"><i class="fas fa-user"></i> By <a href="/user/${safeAuthorUsername}" class="post-author-link">${safeAuthorDisplay}</a></span>
+                            ${coauthorsHtml ? `
+                                <span class="post-coauthors">
+                                    <i class="fas fa-users"></i> with ${coauthorsHtml}
+                                </span>
+                            ` : ''}
+                            <span class="views"><i class="fas fa-eye"></i> ${safeViewCount} views</span>
+                        </div>
+                        <h1 class="post-title">${safeTitle}</h1>
+                        ${safeExcerpt ? `<p class="post-excerpt">${safeExcerpt}</p>` : ''}
+                    </header>
+
+                    ${safeImg ? `
+                        <div class="post-image">
+                            <img src="${safeImg}" alt="${safeTitle}" loading="lazy" decoding="async" data-fallback-src="/assets/default-post.svg" />
+                        </div>
+                    ` : ''}
+
+                    <div class="post-content">
+                        ${post.content || ''}
+                    </div>
+
+                    <div class="share-buttons" aria-label="Share this post">
+                        <span class="share-label">Share:</span>
+                        <button type="button" class="share-btn share-copy" id="sharePostCopyBtn" title="Copy link"><i class="fas fa-link"></i> Copy link</button>
+                        <a href="https://twitter.com/intent/tweet?url=${shareEncUrl}&text=${shareTitle}" target="_blank" rel="noopener noreferrer" class="share-btn share-twitter" title="Share on X/Twitter"><i class="fab fa-twitter"></i> X</a>
+                        <a href="https://www.linkedin.com/sharing/share-offsite/?url=${shareEncUrl}" target="_blank" rel="noopener noreferrer" class="share-btn share-linkedin" title="Share on LinkedIn"><i class="fab fa-linkedin"></i> LinkedIn</a>
+                    </div>
+
+                    ${relatedPostsHtml ? `
+                    <div class="related-posts">
+                        <h4>Related posts</h4>
+                        <ul class="related-posts-list">
+                            ${relatedPostsHtml}
+                        </ul>
+                    </div>
+                    ` : ''}
+
+                    ${post.tags ? `
+                        <div class="post-tags">
+                            <h4>Tags:</h4>
+                            <div class="tags">
+                                ${(() => {
+                                    try {
+                                        let tagsArray;
+                                        if (typeof post.tags === 'string') {
+                                            try {
+                                                tagsArray = JSON.parse(post.tags);
+                                            } catch (e) {
+                                                tagsArray = post.tags.split(',').map(tag => tag.trim()).filter(tag => tag);
+                                            }
+                                        } else if (Array.isArray(post.tags)) {
+                                            tagsArray = post.tags;
+                                        } else {
+                                            tagsArray = [];
+                                        }
+                                        return tagsArray.filter(tag => tag && tag.trim()).map(tag => `<span class="tag">${escapeHtml(tag.trim())}</span>`).join('');
+                                    } catch (e) {
+                                        return '';
+                                    }
+                                })()}
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <div class="post-actions">
+                        <div class="reactions-section">
+                            <h4>Reactions</h4>
+                            <div class="reactions-container" data-post-id="${postIdNum}">
+                                <div class="reaction-buttons">
+                                    <button class="reaction-btn ${post.user_reactions && post.user_reactions.includes('like') ? 'active' : ''}" data-reaction="like" data-action="post-reaction" data-reaction="like" data-post-id="${postIdNum}">
+                                        👍 <span class="reaction-count" id="like-count">0</span>
+                                    </button>
+                                    <button class="reaction-btn ${post.user_reactions && post.user_reactions.includes('love') ? 'active' : ''}" data-reaction="love" data-action="post-reaction" data-reaction="love" data-post-id="${postIdNum}">
+                                        ❤️ <span class="reaction-count" id="love-count">0</span>
+                                    </button>
+                                    <button class="reaction-btn ${post.user_reactions && post.user_reactions.includes('laugh') ? 'active' : ''}" data-reaction="laugh" data-action="post-reaction" data-reaction="laugh" data-post-id="${postIdNum}">
+                                        😂 <span class="reaction-count" id="laugh-count">0</span>
+                                    </button>
+                                    <button class="reaction-btn ${post.user_reactions && post.user_reactions.includes('wow') ? 'active' : ''}" data-reaction="wow" data-action="post-reaction" data-reaction="wow" data-post-id="${postIdNum}">
+                                        😮 <span class="reaction-count" id="wow-count">0</span>
+                                    </button>
+                                    <button class="reaction-btn ${post.user_reactions && post.user_reactions.includes('sad') ? 'active' : ''}" data-reaction="sad" data-action="post-reaction" data-reaction="sad" data-post-id="${postIdNum}">
+                                        😢 <span class="reaction-count" id="sad-count">0</span>
+                                    </button>
+                                    <button class="reaction-btn ${post.user_reactions && post.user_reactions.includes('angry') ? 'active' : ''}" data-reaction="angry" data-action="post-reaction" data-reaction="angry" data-post-id="${postIdNum}">
+                                        😠 <span class="reaction-count" id="angry-count">0</span>
+                                    </button>
+                                    <button class="reaction-btn ${post.user_reactions && post.user_reactions.includes('fire') ? 'active' : ''}" data-reaction="fire" data-action="post-reaction" data-reaction="fire" data-post-id="${postIdNum}">
+                                        🔥 <span class="reaction-count" id="fire-count">0</span>
+                                    </button>
+
+                                </div>
+                            </div>
+                        </div>
+
+                        ${window.currentUser && (window.currentUser.is_admin || window.currentUser.id === post.author_id) ? `
+                        <div class="post-manage-section">
+                            <h4>Manage this post</h4>
+                            <p>Only you (and admins) can see this area.</p>
+                            <div class="post-manage-buttons">
+                                <button type="button" class="btn btn-outline" data-action="open-edit-post-modal">
+                                    <i class="fas fa-pen"></i> Edit post
+                                </button>
+                                <button type="button" class="btn btn-outline" data-action="toggle-comment-lock" data-post-id="${postIdNum}" data-lock-target="${post.comments_locked ? 'false' : 'true'}">
+                                    <i class="fas fa-${post.comments_locked ? 'unlock' : 'lock'}"></i> ${post.comments_locked ? 'Unlock Comments' : 'Lock Comments'}
+                                </button>
+                            </div>
+                        </div>
+                        ` : ''}
+                    </div>
+
+                    <div class="comments-section">
+                        <h4 id="comments-heading">Comments</h4>
+
+                        <div class="comment-form-container compose-area${post.comments_locked ? ' is-locked' : ''}" id="comment-form-wrapper">
+                            <form id="comment-form" class="comment-form">
+                                <div class="comment-toolbar" id="comment-toolbar">
+                                    <button type="button" class="ctb-btn" id="ctb-bold" title="Bold (Ctrl+B)"${post.comments_locked ? ' disabled' : ''}><i class="fas fa-bold"></i></button>
+                                    <button type="button" class="ctb-btn" id="ctb-italic" title="Italic (Ctrl+I)"${post.comments_locked ? ' disabled' : ''}><i class="fas fa-italic"></i></button>
+                                    <button type="button" class="ctb-btn" id="ctb-code" title="Inline code"${post.comments_locked ? ' disabled' : ''}><i class="fas fa-code"></i></button>
+                                    <div class="ctb-sep"></div>
+                                    <button type="button" class="ctb-btn" id="ctb-link" title="Insert hyperlink"${post.comments_locked ? ' disabled' : ''}><i class="fas fa-link"></i></button>
+                                    <div class="ctb-sep"></div>
+                                    <div class="ctb-emoji-host">
+                                        <button type="button" class="ctb-btn ctb-emoji-btn" id="ctb-emoji" title="Insert emoji"${post.comments_locked ? ' disabled' : ''}>😀</button>
+                                    </div>
+                                </div>
+                                <textarea 
+                                    id="comment-content" 
+                                    placeholder="${post.comments_locked ? 'Comments are locked on this post.' : 'Write a comment... (supports **bold**, *italic*, `code`, and [link](url))'}" 
+                                    rows="3" 
+                                    maxlength="1000"
+                                    required
+                                    ${post.comments_locked ? 'disabled' : ''}
+                                ></textarea>
+                                <div class="comment-form-actions">
+                                    <span class="char-count">0/1000</span>
+                                    <button type="submit" class="btn btn-primary"${post.comments_locked ? ' disabled' : ''}>Post Comment</button>
+                                </div>
+                            </form>
+                            <div class="compose-locked-overlay${post.comments_locked ? ' d-flex' : ' d-none'}" id="commentsLockedOverlay"${post.comments_locked ? '' : ' aria-hidden="true"'}>
+                                <i class="fas fa-lock" aria-hidden="true"></i>
+                                <span>Comments are locked on this post.</span>
+                            </div>
+                        </div>
+
+                        <div class="comment-filters" role="group" aria-label="Sort comments">
+                            <label class="comment-sort-label" for="comment-sort-select">Sort</label>
+                            <select id="comment-sort-select" class="comment-sort-select" data-action="comment-sort-select">
+                                <option value="oldest">Oldest</option>
+                                <option value="newest">Newest</option>
+                                <option value="replies" selected>Most replies</option>
+                                <option value="top_voted">Top voted</option>
+                                <option value="most_upvoted">Most upvoted</option>
+                                <option value="most_downvoted">Most downvoted</option>
+                            </select>
+                            <div class="comment-filter-pills">
+                                <button type="button" class="btn btn-sm btn-outline comment-filter-btn" data-sort="oldest" data-action="comment-sort" data-sort="oldest"><i class="fas fa-sort-amount-up"></i> Oldest</button>
+                                <button type="button" class="btn btn-sm btn-outline comment-filter-btn" data-sort="newest" data-action="comment-sort" data-sort="newest"><i class="fas fa-sort-amount-down"></i> Newest</button>
+                                <button type="button" class="btn btn-sm btn-primary comment-filter-btn active" data-sort="replies" data-action="comment-sort" data-sort="replies"><i class="fas fa-comments"></i> Most Replies</button>
+                                <button type="button" class="btn btn-sm btn-outline comment-filter-btn" data-sort="top_voted" data-action="comment-sort" data-sort="top_voted"><i class="fas fa-star"></i> Top Voted</button>
+                                <button type="button" class="btn btn-sm btn-outline comment-filter-btn" data-sort="most_upvoted" data-action="comment-sort" data-sort="most_upvoted"><i class="fas fa-thumbs-up"></i> Most Upvoted</button>
+                                <button type="button" class="btn btn-sm btn-outline comment-filter-btn" data-sort="most_downvoted" data-action="comment-sort" data-sort="most_downvoted"><i class="fas fa-thumbs-down"></i> Most Downvoted</button>
+                            </div>
+                        </div>
+
+                        <div class="comments-list" id="comments-list"></div>
+                        <div class="comments-load-more d-none" id="comments-load-more">
+                            <button type="button" class="btn btn-outline comments-next-btn" data-action="load-more-comments">
+                                <i class="fas fa-chevron-down"></i> Next / Load more comments
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                // Wire up the share-copy button without inlining postUrl into
+                // an onclick attribute — an inline handler would execute any
+                // `'` that survived escaping as JS.
+                const copyBtn = document.getElementById('sharePostCopyBtn');
+                if (copyBtn) {
+                    copyBtn.addEventListener('click', () => {
+                        if (navigator.clipboard && navigator.clipboard.writeText) {
+                            navigator.clipboard.writeText(postUrl)
+                                .then(() => window.toast && window.toast.success('Link copied!'))
+                                .catch(() => {});
+                        }
+                    });
+                }
+
+                initCommentFormIfPresent();
+                applyCommentLockUI();
+                wrapBlogPostTables(contentContainer);
+                if (window.ImageLightbox) window.ImageLightbox.bind(contentContainer);
+
+                await authTask;
+                await Promise.all([
+                    loadComments(false, commentsFetch),
+                    loadReactionCounts(postId, reactionsFetch)
+                ]);
+
+            } else {
+                contentContainer.innerHTML = `
+                    <div class="error-message">
+                        <h2>Post Not Found</h2>
+                        <p>The post you're looking for doesn't exist or has been removed.</p>
+                        <a href="/blog" class="btn btn-primary">Back to Blog</a>
+                    </div>
+                `;
+            }
+        } catch (_) {
+            contentContainer.innerHTML = `
+                <div class="error-message">
+                    <h2>Error Loading Post</h2>
+                    <p>There was an error loading this post. Please try again later.</p>
+                    <a href="/blog" class="btn btn-primary">Back to Blog</a>
+                </div>
+            `;
+        }
+    }
+
+    window.togglePostCommentLock = async function(postId, lockState) {
+        const actionText = lockState ? 'lock' : 'unlock';
+        const confirmed = await window.toast.confirm(`Are you sure you want to ${actionText} comments on this post?`, {
+            title: `${lockState ? 'Lock' : 'Unlock'} Comments`,
+            confirmText: lockState ? 'Lock' : 'Unlock',
+            confirmDanger: lockState
+        });
+        if (!confirmed) return;
+
+        try {
+            const response = await fetch(`/api/posts/${postId}/lock-comments`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({ locked: lockState })
+            });
+
+            const data = await response.json();
+            if (response.ok) {
+                if (window.toast) window.toast.success(data.message);
+                await loadBlogPost(); // Reload post to update UI
+            } else {
+                if (window.toast) window.toast.error(data.message || 'Failed to toggle lock state');
+            }
+        } catch (error) {
+            console.error('Toggle post comment lock failed:', error);
+            if (window.toast) window.toast.error('Server error');
+        }
+    };
+
+    document.addEventListener('auth-verified', () => {
+        window.currentUser = getBlogCurrentUser();
+        if (commentsState.list.length) {
+            document.getElementById('comments-list').innerHTML = renderComments(commentsState.list);
+        }
+    });
+
+    document.addEventListener("DOMContentLoaded", function () {
+        if (typeof loadSiteChrome === 'function') loadSiteChrome();
+        loadBlogPost().then(() => {
+            initBlogPostEditor();
+        });
+        const imageInput = document.getElementById('editPostImage');
+        if (imageInput) {
+            imageInput.addEventListener('change', handleEditPostImageChange);
+        }
+    });
+
+    </script>
+</body>
+</html> 

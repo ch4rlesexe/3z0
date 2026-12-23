@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['22.x']
+        db: [postgres, mysql]
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: 3z0
+          POSTGRES_PASSWORD: 3z0_ci_pass
+          POSTGRES_DB: 3z0_blog_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U 3z0 -d 3z0_blog_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+          --shm-size=256mb
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: 3z0_ci_pass
+          MYSQL_DATABASE: 3z0_blog_ci
+          MYSQL_USER: 3z0
+          MYSQL_PASSWORD: 3z0_ci_pass
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -p3z0_ci_pass"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 15
+
+    env:
+      CI: 'true'
+      NODE_ENV: test
+      REQUIRE_TEST_DB: '1'
+      JWT_SECRET: ci-jwt-secret-at-least-32-characters-long
+      SESSION_SECRET: ci-session-secret-at-least-32-chars
+      VIEW_SALT: ci-view-salt-at-least-16
+      SETUP_SECRET: ci-setup-secret-value
+      ALLOW_OPEN_SETUP: 'false'
+      RATE_LIMIT_ENABLED: 'false'
+      BASE_URL: http://127.0.0.1:3000
+      # Keep pools small — smoke runs both DB services and many suites share one process.
+      PG_POOL_MAX: '5'
+      MYSQL_POOL_MAX: '5'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - name: Configure Postgres env
+        if: matrix.db == 'postgres'
+        run: |
+          echo "DB_DRIVER=postgres" >> $GITHUB_ENV
+          echo "DB_HOST=127.0.0.1" >> $GITHUB_ENV
+          echo "DB_PORT=5432" >> $GITHUB_ENV
+          echo "DB_USER=3z0" >> $GITHUB_ENV
+          echo "DB_PASSWORD=3z0_ci_pass" >> $GITHUB_ENV
+          echo "DB_NAME=3z0_blog_ci" >> $GITHUB_ENV
+
+      - name: Configure MySQL env
+        if: matrix.db == 'mysql'
+        run: |
+          echo "DB_DRIVER=mysql" >> $GITHUB_ENV
+          echo "DB_HOST=127.0.0.1" >> $GITHUB_ENV
+          echo "DB_PORT=3306" >> $GITHUB_ENV
+          echo "DB_USER=3z0" >> $GITHUB_ENV
+          echo "DB_PASSWORD=3z0_ci_pass" >> $GITHUB_ENV
+          echo "DB_NAME=3z0_blog_ci" >> $GITHUB_ENV
+
+      - run: npm ci
+
+      - name: Raise Postgres max_connections
+        if: matrix.db == 'postgres'
+        run: |
+          docker exec ${{ job.services.postgres.id }} \
+            bash -c "grep -q '^max_connections' /var/lib/postgresql/data/postgresql.conf \
+              && sed -i 's/^max_connections.*/max_connections = 200/' /var/lib/postgresql/data/postgresql.conf \
+              || echo 'max_connections = 200' >> /var/lib/postgresql/data/postgresql.conf"
+          docker restart ${{ job.services.postgres.id }}
+          for i in $(seq 1 40); do
+            docker exec ${{ job.services.postgres.id }} pg_isready -U 3z0 -d 3z0_blog_ci && exit 0
+            sleep 2
+          done
+          echo "Postgres did not become ready after restart" >&2
+          exit 1
+
+      - name: Initialize database schema
+        run: npm run init-db
+
+      - name: Static + audit smoke
+        run: node scripts/ci-smoke.js
+
+      - name: Jest (DB integration suites)
+        run: npm test -- --config jest.integration.config.js --forceExit
+
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: 'npm'
+      - run: npm ci
+      - name: Unit tests (no DB)
+        run: npm run test:unit

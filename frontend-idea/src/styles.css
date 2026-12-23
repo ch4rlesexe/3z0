@@ -1,0 +1,445 @@
+@import "tailwindcss";
+
+/* ─── Tokens ────────────────────────────────────────────────────────────
+   Ground and ink measured from linear.app (#08090a) and raycast.com
+   (#07080a). One saturated colour only: the 3Z0 logo blue #0080C8,
+   brightened slightly for contrast on the dark ground.               */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #07090c;
+  --surface: #0c1016;
+  --surface-2: #121821;
+  --surface-3: #18202b;
+  --line: rgb(255 255 255 / 0.07);
+  --line-strong: rgb(255 255 255 / 0.13);
+  --ink: #f2f5f8;
+  --ink-2: #a3acb9;
+  --ink-3: #6b7480;
+  --brand: #0080c8;
+  --brand-bright: #2aa3ec;
+  --signal: #6fd0ff;
+  --brand-ink: #ffffff;
+  --danger: #f2555a;
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 48px -8px rgb(0 0 0 / 0.7);
+  --trace: rgb(42 163 236 / 0.16);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fbfbfa;
+  --surface: #ffffff;
+  --surface-2: #f3f4f5;
+  --surface-3: #e9ebee;
+  --line: rgb(13 17 23 / 0.08);
+  --line-strong: rgb(13 17 23 / 0.14);
+  --ink: #0d1117;
+  --ink-2: #4b5563;
+  --ink-3: #8a929e;
+  --brand: #0073b5;
+  --brand-bright: #0080c8;
+  --signal: #0080c8;
+  --brand-ink: #ffffff;
+  --danger: #d93a40;
+  --shadow: 0 1px 2px rgb(13 17 23 / 0.05), 0 8px 24px -12px rgb(13 17 23 / 0.15);
+  --shadow-pop: 0 0 0 1px rgb(13 17 23 / 0.08), 0 16px 40px -12px rgb(13 17 23 / 0.25);
+  --trace: rgb(0 115 181 / 0.14);
+}
+
+:root {
+  /* Emil Kowalski's curves: the built-in CSS easings are too weak. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-brand: var(--brand);
+  --color-brand-bright: var(--brand-bright);
+  --color-signal: var(--signal);
+  --color-danger: var(--danger);
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --ease-out: var(--ease-out);
+  --ease-in-out: var(--ease-in-out);
+}
+
+@layer base {
+  /* ─── Base ─────────────────────────────────────────────────────────── */
+  html {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+    scroll-padding-top: 88px;
+  }
+  body {
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--brand) 45%, transparent);
+    color: var(--ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand-bright);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  button,
+  [role="button"],
+  a {
+    touch-action: manipulation;
+  }
+  /* Inputs under 16px make iOS zoom the page on focus. */
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+}
+
+@layer components {
+  .tabular { font-variant-numeric: tabular-nums; }
+  .display {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+  
+  /* Every pressable thing: subtle scale on press, never on hover-only devices' tap. */
+  .pressable {
+    transition: transform 160ms var(--ease-out);
+  }
+  .pressable:active {
+    transform: scale(0.97);
+  }
+}
+
+/* ─── One-shot entrances (CSS, per-item --delay; choreograph recipe) ── */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise, 12px));
+    filter: blur(var(--blur, 0px));
+  }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+.enter {
+  animation: rise-in var(--dur, 600ms) var(--ease-out) var(--delay, 0ms) both;
+}
+.enter-fade {
+  animation: fade-in var(--dur, 500ms) ease var(--delay, 0ms) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .enter { animation-name: fade-in; animation-duration: 200ms; animation-delay: 0ms; }
+  .enter-fade { animation-duration: 200ms; animation-delay: 0ms; }
+  .pressable:active { transform: none; }
+}
+
+/* ─── View transitions (route changes, theme reveal) ───────────────── */
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(10px); } }
+::view-transition-old(root) { animation: vt-out 140ms ease both; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: vt-in 340ms var(--ease-out) 40ms both; mix-blend-mode: normal; }
+::view-transition-group(*) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-in-out);
+}
+html.theme-reveal::view-transition-old(root),
+html.theme-reveal::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+@layer components {
+  /* ─── Prose (post bodies come from the API as sanitized HTML) ──────── */
+  .prose {
+    color: var(--ink-2);
+    font-size: 1.0625rem;
+    line-height: 1.75;
+  }
+  .prose > * + * { margin-top: 1.25em; }
+  .prose h2 {
+    font-family: var(--font-serif);
+    color: var(--ink);
+    font-size: 2rem;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    margin-top: 2.2em;
+  }
+  .prose h3 {
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 1.125rem;
+    margin-top: 1.8em;
+  }
+  .prose p strong { color: var(--ink); font-weight: 600; }
+  .prose a {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--brand-bright) 60%, transparent);
+    text-underline-offset: 3px;
+    transition: text-decoration-color 160ms ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .prose a:hover { text-decoration-color: var(--brand-bright); }
+  }
+  .prose code {
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 0.1em 0.35em;
+    color: var(--ink);
+  }
+  .prose pre {
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    line-height: 1.65;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 1.1rem 1.25rem;
+    overflow-x: auto;
+    color: var(--ink);
+  }
+  .prose pre code { background: none; border: 0; padding: 0; }
+  .prose blockquote {
+    border-left: 2px solid var(--brand-bright);
+    padding-left: 1.1rem;
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: 1.5rem;
+    line-height: 1.35;
+  }
+  .prose ul { list-style: disc; padding-left: 1.25rem; }
+  .prose ol { list-style: decimal; padding-left: 1.25rem; }
+  .prose li + li { margin-top: 0.4em; }
+  .prose li::marker { color: var(--ink-3); }
+  .prose img { border-radius: 14px; border: 1px solid var(--line); }
+  .prose hr { border-color: var(--line); margin: 2.5em 0; }
+}
+
+/* Scrollbar for overflow panes only (popover, command list). */
+.thin-scroll { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+
+/* ─── Third-party skins ────────────────────────────────────────────── */
+[cmdk-item][data-selected="true"] { background: var(--surface-2); color: var(--ink); }
+[cmdk-group-heading] {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+  padding: 10px 12px 6px;
+}
+
+/* ─── Logo draw-on (first load only; rare → allowed to delight) ────── */
+.logo-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: logo-draw 700ms var(--ease-in-out) both;
+}
+.logo-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: logo-node 360ms var(--ease-out) both;
+}
+@keyframes logo-draw { to { stroke-dashoffset: 0; } }
+@keyframes logo-node { from { opacity: 0; transform: scale(0.6); } }
+
+/* ─── Cover pulse: a signal runs the hot trace once per hover ──────── */
+.cover-pulse {
+  stroke-dasharray: 8 100;
+  stroke-dashoffset: 8;
+  opacity: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .cover-pulse {
+    animation: cover-pulse 900ms var(--ease-in-out) 1 both;
+  }
+}
+@keyframes cover-pulse {
+  0% { stroke-dashoffset: 8; opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { stroke-dashoffset: -100; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-draw { animation: none; stroke-dashoffset: 0; }
+  .logo-node { animation: none; }
+  .group:hover .cover-pulse { animation: none; }
+}
+
+/* ─── Popovers: origin-aware scale (never from scale(0)), exit faster ─ */
+.popup {
+  transform-origin: var(--transform-origin);
+  transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+.popup[data-starting-style],
+.popup[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.popup[data-ending-style] {
+  transition-duration: 110ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .popup[data-starting-style],
+  .popup[data-ending-style] { transform: none; }
+}
+
+/* Theme reveal: hide named elements so the circle clips the whole page. */
+html.theme-reveal * { view-transition-name: none !important; }
+
+/* ─── Modal dialog: centred, so it scales from the centre; exit is faster ─ */
+.dialog-backdrop { transition: opacity 180ms var(--ease-out); }
+.dialog-backdrop[data-starting-style],
+.dialog-backdrop[data-ending-style] { opacity: 0; }
+.dialog-popup {
+  transition: transform 220ms var(--ease-out), opacity 220ms var(--ease-out);
+}
+.dialog-popup[data-starting-style],
+.dialog-popup[data-ending-style] { opacity: 0; transform: scale(0.96); }
+.dialog-popup[data-ending-style] { transition-duration: 130ms; }
+@media (prefers-reduced-motion: reduce) {
+  .dialog-popup[data-starting-style],
+  .dialog-popup[data-ending-style] { transform: none; }
+}
+
+/* ─── Hold entrances until the display font is ready (see main.tsx) ─── */
+html:not(.fonts-ready) .enter,
+html:not(.fonts-ready) .enter-fade { animation-play-state: paused; }
+
+/* ─── Scroll reveal: once, short, ease-out ─────────────────────────── */
+.reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 600ms var(--ease-out) var(--delay, 0ms), transform 600ms var(--ease-out) var(--delay, 0ms);
+}
+.reveal.is-in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal { transform: none; transition: opacity 200ms ease; }
+}
+
+/* ─── Hero extras ──────────────────────────────────────────────────── */
+:root,
+[data-theme="dark"] { --sweep-hi: #e8f7ff; }
+[data-theme="light"] { --sweep-hi: #00507f; }
+
+.word { display: inline-block; }
+
+/* The trace under "wired" draws left to right, then its ring node pops. */
+.underline-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: underline-draw 700ms var(--ease-in-out) 700ms both;
+}
+.underline-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: underline-node 380ms var(--ease-out) 1300ms both;
+}
+@keyframes underline-draw { to { stroke-dashoffset: 0; } }
+@keyframes underline-node { from { opacity: 0; transform: scale(0.5); } }
+
+/* One light sweep across "wired", once, after everything has landed. */
+.sweep {
+  padding-right: 0.06em; /* italic overhang would otherwise be clipped by background-clip */
+  background-image: linear-gradient(100deg, currentColor 40%, var(--sweep-hi) 50%, currentColor 60%);
+  background-size: 250% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: sweep 1400ms var(--ease-in-out) 1500ms 1 both;
+}
+@keyframes sweep { to { background-position: 0% 0; } }
+
+/* Hold these until the display font is ready, like the other entrances. */
+html:not(.fonts-ready) .underline-draw,
+html:not(.fonts-ready) .underline-node,
+html:not(.fonts-ready) .sweep { animation-play-state: paused; }
+
+/* Scroll depth: as you leave the hero its text lifts and fades, and the board
+   drifts up and softens. A CSS scroll timeline runs off the main thread. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .hero-content {
+      animation: hero-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 60vh;
+    }
+    .hero-board {
+      animation: board-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 90vh;
+    }
+    /* Same box, range and transform as the board, so a tag stays pinned to its
+       node while you scroll; it just fades out sooner. */
+    .hero-tags {
+      animation: tags-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 90vh;
+    }
+  }
+}
+@keyframes hero-out { to { opacity: 0; transform: translateY(-56px); } }
+@keyframes board-out { to { opacity: 0.35; transform: translateY(-36px) scale(1.04); } }
+@keyframes tags-out { 60% { opacity: 0; } to { opacity: 0; transform: translateY(-36px) scale(1.04); } }
+
+/* Footer: the closing trace draws toward the button, then the dot settles. */
+.trace-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0.55;
+  animation: underline-draw 900ms var(--ease-in-out) 150ms both;
+}
+.trace-dot {
+  opacity: 0.7;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: underline-node 380ms var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .trace-draw { animation: none; stroke-dashoffset: 0; }
+  .trace-dot { animation: none; }
+}
+
+/* Latest-posts ticker: two identical halves, slide by exactly one half. */
+.ticker-track { animation: ticker 70s linear infinite; will-change: transform; }
+@keyframes ticker { to { transform: translateX(-50%); } }
+@media (hover: hover) and (pointer: fine) {
+  .ticker:hover .ticker-track { animation-play-state: paused; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track { animation: none; }
+  .underline-draw { animation: none; stroke-dashoffset: 0; }
+  .underline-node { animation: none; }
+  .sweep { animation: none; background-position: 0 0; }
+}

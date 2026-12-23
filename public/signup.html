@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Up - 3Z0 Blog</title>
+    <link rel="stylesheet" href="/style.css?v=1.2.3">
+    <link rel="stylesheet" href="/auth.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+
+    <meta name="description" content="Create your 3Z0 Blog account to start sharing your thoughts, creating posts, and joining the community.">
+    <meta name="keywords" content="signup, register, 3Z0 blog, create account, join community">
+    <meta name="author" content="3Z0 Blog">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="language" content="English">
+    <meta name="theme-color" content="#2563eb">
+
+
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://3z0.org/signup">
+    <meta property="og:title" content="Sign Up - 3Z0 Blog">
+    <meta property="og:description" content="Create your 3Z0 Blog account">
+    <meta property="og:site_name" content="3Z0 Blog">
+
+
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:url" content="https://3z0.org/signup">
+    <meta name="twitter:title" content="Sign Up - 3Z0 Blog">
+    <meta name="twitter:description" content="Create your 3Z0 Blog account">
+
+
+    <link rel="icon" type="image/png" href="/assets/nobg.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/nobg.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/assets/nobg.png">
+    <link rel="apple-touch-icon" href="/assets/nobg.png">
+
+
+    <script>
+        (function() {
+            const theme = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+</head>
+<body>
+    <div id="navbar-container"></div>
+
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <a href="/" class="auth-logo">
+                    <i class="fas fa-home"></i>
+                    <span>3Z0 Blog</span>
+                </a>
+                <h1>Create Account</h1>
+                <p>Join our community and start sharing your thoughts</p>
+            </div>
+
+            <form id="signup-form" class="auth-form">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="first_name">First Name</label>
+                        <div class="input-group">
+                            <i class="fas fa-user"></i>
+                            <input type="text" id="first_name" name="first_name" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="last_name">Last Name</label>
+                        <div class="input-group">
+                            <i class="fas fa-user"></i>
+                            <input type="text" id="last_name" name="last_name" required>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <div class="input-group">
+                        <i class="fas fa-at"></i>
+                        <input type="text" id="username" name="username" required autocomplete="username" aria-describedby="username-help username-status">
+                    </div>
+                    <small class="form-help" id="username-help">3–30 characters, lowercase letters, numbers, and underscores only. Reserved names are not allowed.</small>
+                    <span class="username-status" id="username-status" aria-live="polite"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <div class="input-group">
+                        <i class="fas fa-envelope"></i>
+                        <input type="email" id="email" name="email" required aria-describedby="signup-email-hint">
+                    </div>
+                    <small class="form-help" id="signup-email-hint">After you sign up, we'll send a verification link to this address. If you don't see it within a few minutes, check your spam or junk folder.</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <div class="input-group">
+                        <i class="fas fa-lock"></i>
+                        <input type="password" id="password" name="password" required autocomplete="new-password" aria-describedby="password-help password-strength">
+                        <button type="button" class="password-toggle" data-input="password" aria-label="Show password">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                    <div class="password-strength" id="password-strength" aria-live="polite">
+                        <div class="password-strength-bar"><span class="password-strength-fill" id="password-strength-fill"></span></div>
+                        <span class="password-strength-label" id="password-strength-label"></span>
+                    </div>
+                    <small class="form-help" id="password-help">At least 8 characters with uppercase, lowercase, and a number. Do not use your username or the part of your email before @.</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="confirm_password">Confirm Password</label>
+                    <div class="input-group">
+                        <i class="fas fa-lock"></i>
+                        <input type="password" id="confirm_password" name="confirm_password" required>
+                        <button type="button" class="password-toggle" data-input="confirm_password">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-options">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="terms" name="terms">
+                        <span class="checkmark"></span>
+                        I agree to the <a href="/terms" target="_blank">Terms of Service</a> and <a href="/privacy" target="_blank">Privacy Policy</a>
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="newsletter" name="newsletter">
+                        <span class="checkmark"></span>
+                        Subscribe to our newsletter for updates
+                    </label>
+                </div>
+
+
+                <div id="captcha-container" class="m-16-0 min-h-0"></div>
+
+                <button type="submit" class="btn btn-primary btn-full">
+                    <span class="btn-text">Create Account</span>
+                    <span class="btn-loading">
+                        <i class="fas fa-spinner fa-spin"></i>
+                    </span>
+                </button>
+
+                <div class="auth-divider">
+                    <span>or</span>
+                </div>
+
+                <div class="social-auth">
+                    <button type="button" class="btn btn-social btn-google">
+                        <i class="fab fa-google"></i>
+                        Sign up with Google
+                    </button>
+                    <button type="button" class="btn btn-social btn-github">
+                        <i class="fab fa-github"></i>
+                        Sign up with GitHub
+                    </button>
+                </div>
+            </form>
+
+            <div class="auth-footer">
+                <p>Already have an account? <a href="/login">Sign in</a></p>
+            </div>
+        </div>
+
+        <div class="auth-background">
+            <div class="auth-illustration">
+                <i class="fas fa-user-plus"></i>
+            </div>
+        </div>
+    </div>
+
+
+    <button class="theme-toggle" aria-label="Toggle theme">
+        <i class="fas fa-moon"></i>
+    </button>
+
+    <div id="footer-container"></div>
+    <script src="/js/theme.js"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/js/cookie-consent.js"></script>
+    <script src="/js/password-strength-client.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/layout.js"></script>
+    <script src="/js/oauth-public-ui.js"></script>
+    <script src="/js/notifications-toast.js"></script>
+    <script src="/js/main.js"></script>
+    <script src="/js/announcements-banner.js"></script>
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (typeof loadSiteChrome === 'function') loadSiteChrome();
+    });
+    </script>
+    <script>
+    // Cloudflare Turnstile loader. Only injected when the server tells us
+    // captcha is configured (GET /api/config/public). Rendered via the
+    // explicit "onload" mode so we don't need to add the widget script
+    // statically — keeps the page free of third-party script requests in
+    // dev and during first-time setup.
+    let _turnstileWidgetId = null;
+    window.__onTurnstileReady = function () {
+        const el = document.getElementById('captcha-container');
+        if (!el || !window.turnstile || !window.__turnstileSiteKey) return;
+        _turnstileWidgetId = window.turnstile.render(el, {
+            sitekey: window.__turnstileSiteKey,
+            theme: 'dark',
+            callback: function (token) {
+                window.__turnstileToken = token;
+            },
+            'expired-callback': function () {
+                window.__turnstileToken = null;
+            },
+            'error-callback': function () {
+                window.__turnstileToken = null;
+            }
+        });
+    };
+
+    function resetCaptcha() {
+        window.__turnstileToken = null;
+        if (_turnstileWidgetId !== null && window.turnstile) {
+            try { window.turnstile.reset(_turnstileWidgetId); } catch (_) { /* no-op */ }
+        }
+    }
+
+    (async function loadCaptchaConfig() {
+        try {
+            const r = await fetch('/api/config/public', { credentials: 'same-origin' });
+            const cfg = await r.json();
+            if (cfg && cfg.captcha && cfg.captcha.enabled && cfg.captcha.siteKey) {
+                window.__turnstileSiteKey = cfg.captcha.siteKey;
+                const s = document.createElement('script');
+                // Do not set nonce on api.js: with a page nonce, Turnstile propagates
+                // script-src 'nonce-…' 'unsafe-eval' into nested frames and blocks
+                // their own about:srcdoc inline scripts. Host allowlist loads api.js.
+                s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=__onTurnstileReady&render=explicit';
+                s.async = true;
+                s.defer = true;
+                document.head.appendChild(s);
+            }
+        } catch (_) { /* dev or offline — register still works server-side */ }
+    })();
+    </script>
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Redirect to home if already signed in
+        if (window.authManager && window.authManager._possiblyLoggedIn) {
+            window.location.replace('/');
+            return;
+        }
+        const signupForm = document.getElementById('signup-form');
+        const submitBtn = signupForm.querySelector('button[type="submit"]');
+        const btnText = submitBtn.querySelector('.btn-text');
+        const btnLoading = submitBtn.querySelector('.btn-loading');
+
+        // Handle form submission
+        signupForm.addEventListener('submit', async function(e) {
+            e.preventDefault(); // Prevent default form submission
+
+            const formData = {
+                first_name: document.getElementById('first_name').value,
+                last_name: document.getElementById('last_name').value,
+                username: document.getElementById('username').value,
+                email: document.getElementById('email').value,
+                password: document.getElementById('password').value,
+                confirm_password: document.getElementById('confirm_password').value,
+                terms: document.getElementById('terms').checked,
+                newsletter: document.getElementById('newsletter').checked
+            };
+
+            // Include the Turnstile token when the widget is present. The
+            // server's captcha middleware is a no-op when TURNSTILE_SECRET_KEY
+            // isn't configured, so dev works without solving anything.
+            if (window.__turnstileSiteKey) {
+                if (!window.__turnstileToken) {
+                    await window.toast.alert('Please complete the captcha challenge.');
+                    return;
+                }
+                formData['cf-turnstile-response'] = window.__turnstileToken;
+            }
+
+            // Client-side validation
+            if (formData.password !== formData.confirm_password) {
+                await window.toast.alert('Passwords do not match');
+                return;
+            }
+
+            if (formData.password.length < 8) {
+                await window.toast.alert('Password must be at least 8 characters long');
+                return;
+            }
+
+            var policy = validatePasswordStrength(formData.password, {
+                username: formData.username,
+                email: formData.email
+            });
+            if (!policy.ok) {
+                await window.toast.alert(policy.reason, { title: 'Password requirements' });
+                return;
+            }
+
+            if (!formData.terms) {
+                await window.toast.alert('You must agree to the Terms of Service and Privacy Policy');
+                return;
+            }
+
+            // Show loading state
+            submitBtn.disabled = true;
+            btnText.classList.add('d-none');
+            btnLoading.classList.remove('d-none');
+            btnLoading.classList.add('d-inline-block');
+
+            try {
+                // Use the authManager to handle registration
+                await authManager.register(formData);
+
+                // Show a big success notice instead of redirecting immediately
+                const container = document.querySelector('.auth-card');
+                if (container) {
+                    // Echoing formData.email back into innerHTML without escaping
+                    // would be self-XSS (attacker can only inject into their own
+                    // browser), but defense in depth — use DOM APIs so a crafted
+                    // email literal can't break out of the <strong> tag.
+                    const esc = (s) => String(s == null ? '' : s)
+                        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                    container.innerHTML = `
+                        <div class="p-40-20 text-center">
+                            <div class="fs-64 success-color m-b-24">
+                                <i class="fas fa-envelope-open-text"></i>
+                            </div>
+                            <h2 class="m-b-16">Verify Your Email</h2>
+                            <p class="text-muted m-b-32 fs-1-1 lh-1-6">
+                                Registration successful! We've sent a verification link to <strong>${esc(formData.email)}</strong>.<br>
+                                Please check your inbox to activate your account.
+                            </p>
+                            <p class="text-muted m-b-24 fs-0-95"><i class="fas fa-info-circle"></i> <strong>Can't find the email?</strong> Check your spam or junk folder — verification messages often land there until your mail provider learns to trust us.</p>
+                            <div class="d-flex flex-column gap-12">
+                                <a href="/login" class="btn btn-primary w-100">Go to Login</a>
+                                <p class="fs-0-9 text-muted">Didn't receive the email? Check your spam folder or try logging in to resend.</p>
+                            </div>
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                console.error('Signup error:', error);
+                // Captcha tokens are single-use. Reset the widget so the
+                // user can retry without a mysterious "missing token" error.
+                resetCaptcha();
+                const msg = error.message || 'Registration failed. Please check your information and try again.';
+                await window.toast.alert(msg, { title: error.status === 429 ? 'Too many attempts' : 'Error' });
+                if (error.status === 429 && error.retryAfter) {
+                    submitBtn.disabled = true;
+                    var mins = Math.ceil(error.retryAfter / 60);
+                    btnText.textContent = 'Try again in ' + mins + ' min';
+                    btnText.classList.remove('d-none');
+                    btnText.classList.add('d-inline-block');
+                    btnLoading.classList.add('d-none');
+                    btnLoading.classList.remove('d-inline-block');
+                    setTimeout(function() {
+                        submitBtn.disabled = false;
+                        btnText.textContent = 'Create account';
+                    }, Math.min(error.retryAfter * 1000, 15 * 60 * 1000));
+                } else {
+                    submitBtn.disabled = false;
+                    btnText.classList.remove('d-none');
+                    btnText.classList.add('d-inline-block');
+                    btnLoading.classList.add('d-none');
+                    btnLoading.classList.remove('d-inline-block');
+                }
+            }
+        });
+
+        // Password toggle functionality
+        const passwordToggles = document.querySelectorAll('.password-toggle');
+        passwordToggles.forEach(toggle => {
+            toggle.addEventListener('click', function() {
+                const inputId = this.getAttribute('data-input');
+                const input = document.getElementById(inputId);
+                const icon = this.querySelector('i');
+
+                if (input.type === 'password') {
+                    input.type = 'text';
+                    icon.className = 'fas fa-eye-slash';
+                } else {
+                    input.type = 'password';
+                    icon.className = 'fas fa-eye';
+                }
+            });
+        });
+
+        // Password confirmation validation
+        const passwordInput = document.getElementById('password');
+        const confirmPasswordInput = document.getElementById('confirm_password');
+        const emailInput = document.getElementById('email');
+        const usernameInput = document.getElementById('username');
+
+        function validatePasswordMatch() {
+            const password = passwordInput.value;
+            const confirmPassword = confirmPasswordInput.value;
+
+            if (confirmPassword && password !== confirmPassword) {
+                confirmPasswordInput.setCustomValidity('Passwords do not match');
+            } else {
+                confirmPasswordInput.setCustomValidity('');
+            }
+        }
+
+        passwordInput.addEventListener('input', validatePasswordMatch);
+        confirmPasswordInput.addEventListener('input', validatePasswordMatch);
+
+        // Password strength indicator
+        function getPasswordStrength(pw) {
+            return typeof getPasswordStrengthLevel === 'function'
+                ? getPasswordStrengthLevel(pw)
+                : { level: 0, label: '' };
+        }
+        function updatePasswordStrength() {
+            var pw = passwordInput.value;
+            var username = usernameInput ? usernameInput.value.trim().toLowerCase() : '';
+            var email = emailInput ? emailInput.value.trim() : '';
+            var s = getPasswordStrength(pw);
+            var fill = document.getElementById('password-strength-fill');
+            var label = document.getElementById('password-strength-label');
+            if (!fill || !label) return;
+            fill.classList.remove('d-none');
+            fill.style.width = (s.level * 25) + '%';
+            fill.className = 'password-strength-fill strength-' + s.level;
+            if (pw.length > 0 && typeof validatePasswordStrength === 'function') {
+                var policy = validatePasswordStrength(pw, { username: username, email: email });
+                if (!policy.ok) {
+                    label.textContent = policy.reason;
+                    label.classList.add('password-policy-warning');
+                    return;
+                }
+            }
+            label.classList.remove('password-policy-warning');
+            label.textContent = s.label;
+        }
+        passwordInput.addEventListener('input', updatePasswordStrength);
+        if (emailInput) emailInput.addEventListener('input', updatePasswordStrength);
+        if (usernameInput) usernameInput.addEventListener('input', updatePasswordStrength);
+        updatePasswordStrength();
+
+        // Username availability check (debounced)
+        var usernameCheckTimeout;
+        var usernameStatus = document.getElementById('username-status');
+        if (usernameInput && usernameStatus) {
+            usernameInput.addEventListener('input', function() {
+                var lower = usernameInput.value.toLowerCase();
+                if (usernameInput.value !== lower) usernameInput.value = lower;
+            });
+            usernameInput.addEventListener('blur', function() {
+                var un = usernameInput.value.trim().toLowerCase();
+                usernameInput.value = un;
+                if (un.length < 3) { usernameStatus.textContent = ''; usernameStatus.className = 'username-status'; return; }
+                clearTimeout(usernameCheckTimeout);
+                usernameStatus.textContent = 'Checking...';
+                usernameStatus.className = 'username-status checking';
+                usernameCheckTimeout = setTimeout(function() {
+                    fetch('/api/auth/check-username?username=' + encodeURIComponent(un))
+                        .then(function(r) { return r.json(); })
+                        .then(function(data) {
+                            if (data.available) {
+                                usernameStatus.textContent = 'Username available';
+                                usernameStatus.className = 'username-status available';
+                            } else {
+                                usernameStatus.textContent = data.message || 'Username not available';
+                                usernameStatus.className = 'username-status taken';
+                            }
+                        })
+                        .catch(function() {
+                            usernameStatus.textContent = '';
+                            usernameStatus.className = 'username-status';
+                        });
+                }, 400);
+            });
+        }
+
+        // OAuth: oauth-public-ui.js wires buttons from /api/config/public
+    });
+    </script>
+</body>
+</html> 

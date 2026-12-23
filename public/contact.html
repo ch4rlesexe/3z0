@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="/js/quiet-console.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contact Us - 3Z0 | Get in Touch</title>
+    <meta name="title" content="Contact Us - 3Z0 | Get in Touch">
+    <meta name="description" content="Get in touch with the 3Z0 team. We'd love to hear from you about collaborations, feedback, or any questions you might have.">
+    <meta name="keywords" content="contact 3Z0, get in touch, feedback, collaboration, support">
+    <meta name="author" content="3Z0 Team">
+    <meta name="robots" content="index, follow">
+    <meta name="language" content="English">
+
+
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://3z0.org/contact">
+    <meta property="og:title" content="Contact Us - 3Z0 | Get in Touch">
+    <meta property="og:description" content="Get in touch with the 3Z0 team. We'd love to hear from you about collaborations, feedback, or any questions you might have.">
+    <meta property="og:image" content="/assets/3z0.png">
+    <meta property="og:site_name" content="3Z0">
+
+
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="https://3z0.org/contact">
+    <meta property="twitter:title" content="Contact Us - 3Z0 | Get in Touch">
+    <meta property="twitter:description" content="Get in touch with the 3Z0 team. We'd love to hear from you about collaborations, feedback, or any questions you might have.">
+    <meta property="twitter:image" content="/assets/3z0.png">
+
+
+    <meta name="theme-color" content="#2563eb">
+    <meta name="msapplication-TileColor" content="#2563eb">
+    <link rel="canonical" href="https://3z0.org/contact">
+
+
+    <link rel="icon" type="image/png" href="/assets/nobg.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/nobg.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/assets/nobg.png">
+    <link rel="apple-touch-icon" href="/assets/nobg.png">
+    <link rel="stylesheet" href="/style.css?v=7">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script>
+        // Prevent flash by applying theme immediately
+        (function() {
+            const theme = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+
+        // Prevent auth button flash
+        (function() {
+            // Hide auth buttons immediately to prevent flash
+            const authButtons = document.querySelector('.auth-buttons');
+            const userMenu = document.querySelector('.user-menu');
+            const navActions = document.querySelector('.nav-actions');
+
+            if (authButtons) authButtons.classList.add('d-none');
+            if (userMenu) userMenu.classList.add('d-none');
+            if (navActions) navActions.classList.add('auth-loading');
+        })();
+    </script>
+    <style>
+/* Fade-in Animation */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(-20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Slide-in Animation for Popup */
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translate(-50%, -60%);
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, -50%);
+    }
+}
+
+/* Bounce Hover Effect */
+@keyframes bounce {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-5px);
+    }
+}
+
+.funny-popup {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(0, 0, 0, 0.9);
+    color: #fff;
+    padding: 20px;
+    border-radius: 8px;
+    font-size: 1.2rem;
+    text-align: center;
+    z-index: 1000;
+    animation: slideIn 0.5s ease-in-out;
+}
+
+.funny-popup button {
+    margin-top: 15px;
+    padding: 10px 20px;
+    background: #ff4747;
+    border: none;
+    color: #fff;
+    cursor: pointer;
+    border-radius: 5px;
+}
+
+/* Navbar & Footer Fade-in */
+.navbar, .footer {
+    animation: fadeIn 0.8s ease-in-out;
+}
+
+.category-panel {
+    display: grid;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--border-color);
+    border-radius: 0.5rem;
+    background: var(--card-background);
+}
+
+.category-intro {
+    margin: 0;
+    color: var(--text-secondary, #94a3b8);
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.category-intro a,
+.category-intro-link {
+    color: var(--primary-color, #6366f1);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    pointer-events: auto;
+    cursor: pointer;
+    position: relative;
+    z-index: 1;
+}
+
+.category-intro a:hover,
+.category-intro-link:hover {
+    opacity: 0.85;
+}
+
+.category-hint {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border-left: 3px solid #f59e0b;
+    background: rgba(245, 158, 11, 0.08);
+    border-radius: 0 6px 6px 0;
+    font-size: 0.9rem;
+    color: var(--text-color);
+}
+
+.category-fields {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.form-group select {
+    padding: 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: 0.5rem;
+    width: 100%;
+    background-color: var(--card-background);
+    color: var(--text-color);
+    font-size: 16px;
+}
+
+.form-group select:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.submit-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.contact-kicker {
+    margin: 0 0 0.5rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #93c5fd;
+}
+
+body.contact-contributor-mode .page-header {
+    background: linear-gradient(135deg, #1d4ed8 0%, #0f172a 100%);
+    border-bottom: 1px solid rgba(147, 197, 253, 0.2);
+}
+
+body.contact-contributor-mode .page-header h1,
+body.contact-contributor-mode .page-header p {
+    color: #f8fafc;
+}
+
+body.contact-contributor-mode .contact-info {
+    background: linear-gradient(180deg, rgba(37, 99, 235, 0.12), transparent);
+    border: 1px solid rgba(37, 99, 235, 0.22);
+    border-radius: 1rem;
+    padding: 1.25rem 1.35rem;
+}
+
+body.contact-contributor-mode .category-panel {
+    border-color: rgba(37, 99, 235, 0.28);
+    box-shadow: 0 12px 28px rgba(2, 6, 23, 0.18);
+}
+
+body.contact-contributor-mode .submit-btn {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    border: none;
+    box-shadow: 0 10px 24px rgba(37, 99, 235, 0.28);
+}
+
+body.contact-contributor-mode .submit-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 14px 28px rgba(37, 99, 235, 0.34);
+}
+
+    </style>
+</head>
+<body>
+
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-content">
+            <div class="loading-logo">3Z0</div>
+            <div class="loading-spinner"></div>
+            <div class="loading-text">Loading...</div>
+        </div>
+    </div>
+
+    <div id="navbar-container"></div>
+
+    <header class="page-header">
+        <h1>Contact Us</h1>
+        <p>Get in touch with our team</p>
+    </header>
+
+    <main class="contact-content">
+        <div class="contact-container">
+            <div class="contact-info">
+                <h2>Get In Touch</h2>
+                <p>Have a question or feedback? We'd love to hear from you.</p>
+                <div class="info-item">
+                    <i class="fas fa-envelope"></i>
+                    <p>contact@3Z0.org</p>
+                </div>
+            </div>
+            <form class="contact-form" id="contactForm">
+                <div class="form-group">
+                    <label for="category">What would you like to contact us about?</label>
+                    <select id="category" name="category" required disabled>
+                        <option value="">Loading topics…</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="name">Name</label>
+                    <input type="text" id="name" name="name" required autocomplete="name">
+                </div>
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" required autocomplete="email">
+                </div>
+                <div id="categoryPanel" class="category-panel" hidden>
+                    <div id="categoryIntro" class="category-intro" role="note"></div>
+                    <p id="categoryHint" class="category-hint" hidden></p>
+                    <div id="categoryFields" class="category-fields"></div>
+                </div>
+                <button type="submit" class="submit-btn" disabled>Send Message</button>
+            </form>
+        </div>
+    </main>
+
+  <div id="footer-container"></div>
+
+
+    <button class="theme-toggle" aria-label="Toggle theme">
+        <i class="fas fa-moon"></i>
+    </button>
+
+    <script src="/js/theme.js"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/js/cookie-consent.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/layout.js"></script>
+    <script src="/js/ui-actions.js"></script>
+    <script src="/js/contact.js?v=3"></script>
+    <script src="/js/analytics.js"></script>
+    <script src="/js/notifications-loader.js?v=1.2.3" defer></script>
+    <script src="/js/notifications-toast.js"></script>
+    <script src="/js/main.js"></script>
+    <script src="/js/announcements-banner.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof loadSiteChrome === 'function') loadSiteChrome();
+        });
+    </script>
+
+</body>
+</html>

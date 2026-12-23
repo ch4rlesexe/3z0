@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Page Not Found - 3Z0</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="/assets/nobg.png">
+    <link rel="stylesheet" href="/style.css?v=1.2.3">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script>
+        (function() { const t = localStorage.getItem('theme') || 'dark'; document.documentElement.setAttribute('data-theme', t); })();
+        (function() { const a = document.querySelector('.auth-buttons'); const u = document.querySelector('.user-menu'); const n = document.querySelector('.nav-actions'); if (a) a.style.display = 'none'; if (u) u.style.display = 'none'; if (n) n.classList.add('auth-loading'); })();
+    </script>
+    <style>
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .error-page { text-align: center; padding: 3rem 1.5rem; max-width: 500px; margin: 0 auto; animation: fadeIn 0.6s ease-out; }
+        .error-page h1 { font-size: 4rem; margin-bottom: 0.5rem; color: var(--primary-color, #2563eb); }
+        .error-page p { margin-bottom: 1.5rem; color: var(--light-text, #6b7280); }
+        .error-page a { display: inline-block; padding: 0.6rem 1.2rem; background: var(--primary-color, #2563eb); color: #fff; text-decoration: none; border-radius: 6px; transition: opacity 0.2s; }
+        .error-page a:hover { opacity: 0.9; }
+    </style>
+</head>
+
+<body>
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-content"><div class="loading-logo">3Z0</div><div class="loading-spinner"></div><div class="loading-text">Loading...</div></div>
+    </div>
+    <div id="navbar-container"></div>
+    <main class="error-page">
+        <h1>404</h1>
+        <p>The page you're looking for doesn't exist or has been moved.</p>
+        <a href="/"><i class="fas fa-home"></i> Back to Home</a>
+    </main>
+    <div id="footer-container"></div>
+    <button class="theme-toggle" aria-label="Toggle theme"><i class="fas fa-moon"></i></button>
+    <script src="/js/theme.js"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/js/cookie-consent.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/analytics.js"></script>
+    <script src="/js/notifications-loader.js?v=1.2.3" defer></script>
+    <script src="/js/main.js"></script>
+    <script src="/js/announcements-banner.js"></script>
+    <script src="/js/layout.js"></script>
+    <script>
+    // Same loader as the other pages: layout.js wires the navbar (Logout, active link, admin link) and footer.
+    function hideLoadingScreen() { var s = document.getElementById('loadingScreen'); if (s) s.style.display = 'none'; }
+    document.addEventListener('DOMContentLoaded', function () {
+        if (typeof loadSiteChrome === 'function') loadSiteChrome().then(hideLoadingScreen).catch(hideLoadingScreen);
+        else hideLoadingScreen();
+        setTimeout(hideLoadingScreen, 5000);
+    });
+    </script>
+</body>
+</html>

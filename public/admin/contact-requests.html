@@ -1,0 +1,234 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tickets - 3Z0 Admin</title>
+    <link rel="stylesheet" href="/style.css?v=1.2.3">
+    <link rel="stylesheet" href="/admin/admin.css?v=6">
+    <link rel="stylesheet" href="/admin/comment-styles.css">
+    <link rel="stylesheet" href="/admin/tickets.css?v=4">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/admin/admin-reader.css">
+</head>
+<body>
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-content">
+            <div class="loading-logo">3Z0 Admin</div>
+            <div class="loading-spinner"></div>
+            <div class="loading-text">Loading Admin Panel...</div>
+        </div>
+    </div>
+
+    <div class="admin-container">
+        <button class="admin-menu-toggle" id="adminMenuToggle" type="button" aria-label="Open menu">
+            <i class="fas fa-bars"></i>
+        </button>
+
+        <div id="adminSidebarContainer"></div>
+
+        <div class="admin-main tickets-main">
+            <div class="admin-header">
+                <div class="admin-header-title">
+                    <h1>Tickets</h1>
+                    <p class="admin-header-subtitle">Respond to contact requests and contributor applications</p>
+                </div>
+                <div class="admin-user">
+                    <span id="adminUserName">Admin</span>
+                    <a href="/" class="btn btn-outline text-none"><i class="fas fa-arrow-left"></i> Back to Site</a>
+                    <button class="btn btn-outline" type="button" data-action="admin-logout">Logout</button>
+                </div>
+            </div>
+
+            <div class="page-content tickets-page">
+                <div class="ticket-stats" id="ticketStats">
+                    <button type="button" class="ticket-stat" data-filter="open" title="Show open tickets">
+                        <span class="ticket-stat-value" id="statOpen">—</span>
+                        <span class="ticket-stat-label">Open</span>
+                    </button>
+                    <button type="button" class="ticket-stat" data-filter="unassigned" title="Show unassigned tickets">
+                        <span class="ticket-stat-value" id="statUnassigned">—</span>
+                        <span class="ticket-stat-label">Unassigned</span>
+                    </button>
+                    <button type="button" class="ticket-stat" data-filter="mine" title="Show my tickets">
+                        <span class="ticket-stat-value" id="statMine">—</span>
+                        <span class="ticket-stat-label">Assigned to me</span>
+                    </button>
+                    <button type="button" class="ticket-stat" data-filter="all" title="Show all tickets">
+                        <span class="ticket-stat-value" id="statAll">—</span>
+                        <span class="ticket-stat-label">All</span>
+                    </button>
+                </div>
+
+                <div class="ticket-toolbar filter-container">
+                    <div class="filter-group">
+                        <label for="contactCategoryFilter">Topic</label>
+                        <select id="contactCategoryFilter" class="form-control">
+                            <option value="">All topics</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label for="contactStatusFilter">Status</label>
+                        <select id="contactStatusFilter" class="form-control">
+                            <option value="">All</option>
+                            <option value="open" selected>Open</option>
+                            <option value="closed">Closed</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label for="contactAssignmentFilter">Assignment</label>
+                        <select id="contactAssignmentFilter" class="form-control">
+                            <option value="">All tickets</option>
+                            <option value="mine">My tickets</option>
+                            <option value="unassigned">Unassigned</option>
+                            <option value="assigned">Assigned</option>
+                        </select>
+                    </div>
+                    <div class="filter-group filter-group--search">
+                        <label for="contactSearch">Search</label>
+                        <input type="text" id="contactSearch" class="form-control" placeholder="Name, email, subject, or message…">
+                    </div>
+                    <button class="btn btn-primary" id="applyFiltersBtn" type="button">
+                        <i class="fas fa-search"></i> Apply
+                    </button>
+                </div>
+
+                <div class="ticket-workspace">
+                    <section class="ticket-list-panel" aria-label="Ticket list">
+                        <div class="ticket-list-header">
+                            <h2>Inbox</h2>
+                            <span id="contactPaginationInfo" class="ticket-list-count">—</span>
+                        </div>
+                        <div id="contact-requests-container" class="ticket-list">
+                            <div class="loading-state">
+                                <div class="loading-spinner"></div>
+                                <p>Loading tickets…</p>
+                            </div>
+                        </div>
+                        <div class="pagination-container ticket-pagination">
+                            <div class="pagination-controls">
+                                <div class="pagination-per-page">
+                                    <label for="contactPerPage">Per page</label>
+                                    <select id="contactPerPage" class="form-control">
+                                        <option value="10">10</option>
+                                        <option value="20" selected>20</option>
+                                        <option value="50">50</option>
+                                    </select>
+                                </div>
+                                <div class="pagination-buttons">
+                                    <button id="contactPrevPage" class="btn btn-outline" type="button" disabled>
+                                        <i class="fas fa-chevron-left"></i>
+                                    </button>
+                                    <div id="contactPageNumbers" class="page-numbers"></div>
+                                    <button id="contactNextPage" class="btn btn-outline" type="button" disabled>
+                                        <i class="fas fa-chevron-right"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="ticket-detail-panel" id="ticketDetailPanel" aria-label="Ticket conversation">
+                        <div class="ticket-detail-empty" id="ticketDetailEmpty">
+                            <i class="fas fa-inbox"></i>
+                            <h3>Select a ticket</h3>
+                            <p>Choose a contact request from the inbox to read the thread and reply.</p>
+                        </div>
+
+                        <div class="ticket-detail" id="ticketDetail" hidden>
+                            <header class="ticket-detail-header">
+                                <div class="ticket-detail-heading">
+                                    <div class="ticket-detail-meta-row">
+                                        <span class="ticket-id">#<span id="modalRequestId"></span></span>
+                                        <span id="modalStatusBadge" class="ticket-status-badge">—</span>
+                                        <span id="modalCategoryBadge" class="ticket-category-badge" hidden></span>
+                                    </div>
+                                    <h2 id="modalSubject">—</h2>
+                                    <p class="ticket-from">
+                                        <strong id="modalName">—</strong>
+                                        <a id="modalEmailLink" href="#"><span id="modalEmail">—</span></a>
+                                        <span class="ticket-dot">·</span>
+                                        <span id="modalDate">—</span>
+                                    </p>
+                                </div>
+                                <div class="ticket-detail-actions">
+                                    <div class="form-group ticket-assign">
+                                        <label for="modalAssignTo">Assign to</label>
+                                        <select id="modalAssignTo" class="form-control">
+                                            <option value="">— Unassigned —</option>
+                                        </select>
+                                    </div>
+                                    <div class="ticket-status-actions">
+                                        <button type="button" class="btn btn-outline" id="modalMarkOpen">
+                                            <i class="fas fa-folder-open"></i> Reopen
+                                        </button>
+                                        <button type="button" class="btn btn-outline" id="modalMarkClosed">
+                                            <i class="fas fa-check"></i> Close
+                                        </button>
+                                    </div>
+                                </div>
+                            </header>
+
+                            <div id="contributorDecisionPanel" class="contributor-decision-panel" hidden>
+                                <div class="contributor-decision-copy">
+                                    <strong>Contributor application</strong>
+                                    <p>Approve grants the contributor role (or emails a one-time invite). Decline closes the ticket with a reply.</p>
+                                </div>
+                                <div class="contributor-decision-actions">
+                                    <button type="button" class="btn btn-primary" id="modalApproveContributor">
+                                        <i class="fas fa-check"></i> Approve contributor
+                                    </button>
+                                    <button type="button" class="btn btn-outline" id="modalRejectContributor">
+                                        <i class="fas fa-times"></i> Decline
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="ticket-thread" id="ticketThread">
+                                <article class="ticket-bubble ticket-bubble--requester ticket-bubble--original">
+                                    <header class="ticket-bubble-meta">
+                                        <span class="ticket-bubble-from">Original message</span>
+                                        <time id="modalOriginalDate"></time>
+                                    </header>
+                                    <div class="ticket-bubble-body" id="modalMessage"></div>
+                                </article>
+                                <div id="modalResponsesList" class="ticket-responses"></div>
+                            </div>
+
+                            <footer class="ticket-composer">
+                                <label for="responseMessage" class="ticket-composer-label">Reply to requester</label>
+                                <textarea id="responseMessage" class="form-control ticket-composer-input" rows="4" placeholder="Write a clear reply… The requester gets an email with a link to continue the thread."></textarea>
+                                <div class="ticket-composer-bar">
+                                    <p class="ticket-composer-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> to send</p>
+                                    <button type="button" class="btn btn-primary" id="submitResponseBtn">
+                                        <i class="fas fa-paper-plane"></i> Send reply
+                                    </button>
+                                </div>
+                            </footer>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile fallback modal (also used if JS needs a dialog shell) -->
+    <div id="contactDetailModal" class="modal ticket-mobile-modal d-none" aria-hidden="true">
+        <div class="modal-content ticket-mobile-modal-content">
+            <div class="modal-header">
+                <h2>Ticket</h2>
+                <button type="button" class="close-btn" id="contactModalClose" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body" id="contactDetailBodyMobile"></div>
+        </div>
+    </div>
+
+    <script src="/js/auth.js"></script>
+    <script src="/js/notifications-toast.js"></script>
+    <script src="/admin/admin-common.js?v=6"></script>
+    <script src="/js/image-fallback.js"></script>
+    <script src="/admin/admin-actions.js"></script>
+    <script src="/admin/admin-sidebar.js?v=4"></script>
+    <script src="/admin/admin-contact-requests.js?v=4"></script>
+</body>
+</html>
