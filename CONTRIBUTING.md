@@ -31,7 +31,7 @@ More detail: **[docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)** and **[docs/README.m
 | Path | Role |
 |------|------|
 | `server.js`, `routes/`, `lib/` | Express API and server |
-| `frontend-2/` | Production reader + admin UI (Vite/React) → builds to `public/app-shell/` |
+| `frontend/` | Production reader + admin UI (Vite/React) → builds to `public/app-shell/` |
 | `public/` | Static assets and built shell |
 | `docs/` | Architecture and operator docs |
 | `tests/` | Jest suites |

@@ -3,7 +3,7 @@
  *
  * Loaded after admin.css (and any other admin sheet) on every admin page.
  * It gives the panel the same ground, type, accent and shapes as the public
- * site (frontend-2): one dark ground, the logo blue as the only saturated
+ * site (frontend): one dark ground, the logo blue as the only saturated
  * colour, Geist for text, Instrument Serif for titles, Geist Mono for labels.
  * Markup and behaviour are untouched; this sheet only restyles.
  */

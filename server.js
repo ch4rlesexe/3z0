@@ -1699,7 +1699,7 @@ app.use(`${ADMIN_BASE_PATH}/*`, requireAdminAuth);
  */
 const adminHtmlLimiter = createIpLimiter('admin-html', 120, 450);
 
-// The React panel (frontend-2) when it is built; the legacy HTML pages otherwise.
+// The React panel (frontend) when it is built; the legacy HTML pages otherwise.
 const ADMIN_SHELL_OPTS = { adminBase: ADMIN_BASE_PATH };
 
 app.get(ADMIN_BASE_PATH, adminHtmlLimiter, (req, res) => {

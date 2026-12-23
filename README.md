@@ -1,6 +1,6 @@
 # 3Z0
 
-Blog and research publishing platform. Node/Express API, MySQL or PostgreSQL, optional Redis, and a Vite/React reader + admin shell (`frontend-2` builds into `public/app-shell/`).
+Blog and research publishing platform. Node/Express API, MySQL or PostgreSQL, optional Redis, and a Vite/React reader + admin shell (`frontend` builds into `public/app-shell/`).
 
 **Live:** [3z0.org](https://3z0.org)  
 **License:** [MIT](LICENSE) · **Release:** [v2.0.2](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
@@ -151,7 +151,7 @@ routes/                   HTTP API
 lib/                      Shared logic (auth helpers, caches, dialect, …)
 middleware/               Auth, mutes, …
 config/                   DB, Redis, email, passport
-frontend-2/               Production React UI (source)
+frontend/               Production React UI (source)
 public/app-shell/         Built UI (committed for simple deploys)
 public/                   Other static / legacy pages
 docs/                     Architecture, security, email, scaling, …
@@ -161,7 +161,7 @@ uploads/                  User media (gitignored contents)
 frontend-idea/            Experimental UI — not what production serves
 ```
 
-After UI changes under `frontend-2/`, always `npm run build:frontend` before you expect `public/app-shell/` to change.
+After UI changes under `frontend/`, always `npm run build:frontend` before you expect `public/app-shell/` to change.
 
 ---
 

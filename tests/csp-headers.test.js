@@ -14,7 +14,7 @@ beforeAll(async () => {
     await startupSchemaPromise;
 });
 
-// /login is served by the React shell once frontend-2 is built; the legacy
+// /login is served by the React shell once frontend is built; the legacy
 // HTML (asset versions, nonce'd inline scripts, no style attributes) is the
 // fallback when the build is missing.
 const shellBuilt = require('fs').existsSync(require('path').join(__dirname, '../public/app-shell/index.html'));

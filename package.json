@@ -51,7 +51,7 @@
     "migrate:notification-types": "node scripts/migrations/add-notification-types-coauthor-system.js",
     "migrate:site-theme": "node scripts/migrations/seed-site-theme.js",
     "migrate:all": "npm run migrate:performance-pack && npm run migrate:post-view-dedup && npm run migrate:query-indexes && npm run migrate:backfill-token-version && npm run migrate:lowercase-usernames && npm run migrate:activity-varchar && npm run migrate:contributor-redemptions && npm run migrate:user-deleted-content && npm run migrate:post-counts && npm run migrate:profile-stats && npm run migrate:lock-comments && npm run migrate:post-revisions && npm run migrate:compact-post-revisions && npm run migrate:notification-types && npm run migrate:site-theme",
-    "build:frontend": "npm ci --prefix frontend-2 && npm run build --prefix frontend-2",
+    "build:frontend": "npm ci --prefix frontend && npm run build --prefix frontend",
     "setup": "node setup.js",
     "add-admin-permission": "node scripts/add-admin-permission.js",
     "seed:social-data": "node scripts/dev-tools/generate-social-data.js",
