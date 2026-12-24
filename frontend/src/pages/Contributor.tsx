@@ -14,7 +14,9 @@ import { QuillEditor, type QuillEditorHandle } from '../components/editor/QuillE
 import { TagInput } from '../components/editor/TagInput';
 import { RevisionChanges, RevisionSnapshot } from '../components/editor/RevisionChanges';
 import { deltaHasContent, editorText, textOffsetToIndex, uploadInlineImages } from '../components/editor/quill-setup';
+import { DraftKeptLine, DraftRestoredNotice } from '../components/editor/DraftStatus';
 import { sanitize } from '../lib/api';
+import { useDraftBackup } from '../lib/draft-backup';
 import {
   errorMessage,
   getAuthorPermissions,
@@ -32,7 +34,6 @@ import {
   PDF_MAX_BYTES,
   reimportPdf,
   removeCoauthor,
-  restoreRevision,
   saveContributorPost,
   uploadContentImage,
   type CategoryOption,
@@ -42,6 +43,7 @@ import {
   type GrammarResult,
   type MyPost,
   type PostStatus,
+  type RestorableContent,
   type RevisionDetail,
   type RevisionSummary,
 } from '../lib/api-editor';
@@ -100,6 +102,8 @@ export function ContributorPage({ view = 'dashboard', id: routeId }: { view?: 'd
   const [checking, setChecking] = useState(false);
   const [importing, setImporting] = useState(false);
   const [reimporting, setReimporting] = useState(false);
+  /** Set once the form shows a post as saved, so unsaved text can come back on top. */
+  const [shown, setShown] = useState<{ id: string } | null>(null);
 
   const refreshPosts = useCallback(async () => {
     try {
@@ -123,7 +127,30 @@ export function ContributorPage({ view = 'dashboard', id: routeId }: { view?: 'd
     setCover(post.featuredImage ? { kind: 'existing', url: post.featuredImage } : { kind: 'none' });
     setGrammar(null);
     editorRef.current?.load(post.content);
+    setShown({ id: post.id });
   }, []);
+
+  const applyText = useCallback((r: RestorableContent) => {
+    setTitle(r.title);
+    setExcerpt(r.excerpt);
+    setCats(r.categories);
+    setTags(r.tags);
+    setGrammar(null);
+    editorRef.current?.load(r.content);
+  }, []);
+
+  const draft = useDraftBackup({
+    scope: 'write',
+    read: () =>
+      editorRef.current ? { title, content: JSON.stringify(editorRef.current.getDelta()), excerpt, categories: cats, tags } : null,
+    apply: applyText,
+  });
+  const { begin: beginDraft, touch: touchDraft } = draft;
+  // In this order: showing a post is not an edit.
+  useEffect(touchDraft, [touchDraft, title, excerpt, cats, tags]);
+  useEffect(() => {
+    if (shown) beginDraft(shown.id);
+  }, [shown, beginDraft]);
 
   const openPost = useCallback(
     async (postIdToOpen: string) => {
@@ -153,6 +180,7 @@ export function ContributorPage({ view = 'dashboard', id: routeId }: { view?: 'd
     setGrammar(null);
     setPreview(null);
     editorRef.current?.load('');
+    setShown({ id: '' });
   }, []);
 
   useEffect(() => {
@@ -167,26 +195,46 @@ export function ContributorPage({ view = 'dashboard', id: routeId }: { view?: 'd
       .catch(() => setCanPublish(false));
   }, [canWrite, refreshPosts]);
 
-  /* Honour the route: /contributor/new is a blank form, /contributor/edit/:id
-     loads that post. (App remounts this page per view+id, so this runs once
-     per route; the ref guard keeps a re-render from reloading over edits.) */
+  /* Honour the route: /contributor/edit/:id loads that post, the others are a
+     blank form. (App remounts this page per view+id, so this runs once per
+     route; the ref guard keeps a re-render from reloading over edits.) Signing
+     out removes the editor, so signing in again has to fill it again. */
   useEffect(() => {
-    if (!canWrite) return;
+    if (!canWrite) {
+      routeLoadRef.current = '';
+      return;
+    }
     const key = `${view}:${routeId ?? ''}`;
     if (routeLoadRef.current === key) return;
     routeLoadRef.current = key;
     if (view === 'edit' && routeId) void openPost(routeId);
-    else if (view === 'new') resetForm();
+    else resetForm();
   }, [canWrite, view, routeId, openPost, resetForm]);
 
   const openFromList = (id: string) => {
+    draft.keep();
     if (view === 'edit' && routeId === id) void openPost(id);
     else navigate(paths.contributorEdit(id));
   };
 
-  const newPost = () => {
-    if (view === 'new') resetForm();
-    else navigate(paths.contributorNew());
+  const newPost = async () => {
+    // Leaving keeps the text under its own post; only an unsaved new post is replaced here.
+    draft.keep();
+    if (view === 'edit') {
+      navigate(paths.contributorNew());
+      return;
+    }
+    if (!postId && draft.isDirty()) {
+      const { ok } = await confirm({
+        title: 'Start a new draft?',
+        body: 'The post you are writing has not been saved and will be deleted.',
+        confirmLabel: 'Delete and start new',
+        tone: 'danger',
+      });
+      if (!ok) return;
+      draft.forget();
+    }
+    resetForm();
   };
 
   const save = async (e: FormEvent, intent: 'draft' | 'published') => {
@@ -249,6 +297,7 @@ export function ContributorPage({ view = 'dashboard', id: routeId }: { view?: 'd
       if (!postId && result.postId) setPostId(result.postId);
       setStatus(effectiveStatus);
       setWantStatus(effectiveStatus);
+      draft.saved(savedId ?? '');
       toast.success(
         result.message || (intent === 'published' ? 'Published' : effectiveStatus === 'draft' ? 'Draft saved' : 'Changes saved'),
       );
@@ -360,6 +409,7 @@ export function ContributorPage({ view = 'dashboard', id: routeId }: { view?: 'd
     try {
       const r = await reimportPdf(postId, file);
       toast.success(r.message || 'PDF re-imported. Review the draft before publishing.');
+      draft.forget(); // the text it replaced must not come back over it
       await openPost(postId);
       await refreshPosts();
     } catch (e) {
@@ -398,7 +448,7 @@ export function ContributorPage({ view = 'dashboard', id: routeId }: { view?: 'd
       <aside>
         <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-signal">Contributor</p>
         <h1 className="display mt-3 text-4xl text-ink">Your posts</h1>
-        <button type="button" className="mt-4 text-sm text-signal" onClick={newPost}>
+        <button type="button" className="mt-4 text-sm text-signal" onClick={() => void newPost()}>
           New draft
         </button>
         <ul className="mt-4 divide-y divide-line">
@@ -445,6 +495,7 @@ export function ContributorPage({ view = 'dashboard', id: routeId }: { view?: 'd
             )}
             {loadingPost && <span className="text-sm text-ink-3">Loading post…</span>}
           </div>
+          <DraftRestoredNotice draft={draft} isNew={!postId} disabled={formDisabled} />
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm text-ink-2">
               Status
@@ -520,6 +571,7 @@ export function ContributorPage({ view = 'dashboard', id: routeId }: { view?: 'd
             <QuillEditor
               ref={editorRef}
               placeholder="Write your post…"
+              onChange={draft.touch}
               uploadImage={uploadContentImage}
               disabled={formDisabled}
               labelledBy="contributor-body"
@@ -618,6 +670,7 @@ export function ContributorPage({ view = 'dashboard', id: routeId }: { view?: 'd
             {!canPublish && (
               <span className="text-[12.5px] text-ink-3">You can save drafts; publishing needs the publish permission.</span>
             )}
+            <DraftKeptLine draft={draft} />
           </div>
           <input
             ref={pdfRef}
@@ -650,8 +703,9 @@ export function ContributorPage({ view = 'dashboard', id: routeId }: { view?: 'd
           <RevisionsPanel
             postId={postId}
             disabled={formDisabled}
-            onRestore={(p) => {
-              applyPost(p);
+            onRestore={(r) => {
+              applyText(r);
+              draft.touch();
               toast.success('Revision restored into the editor. Save to keep it.');
             }}
           />
@@ -810,13 +864,12 @@ function RevisionsPanel({
 }: {
   postId: string;
   disabled?: boolean;
-  onRestore: (p: EditorPost) => void;
+  onRestore: (r: RestorableContent) => void;
 }) {
   const confirm = useConfirm();
   const [list, setList] = useState<RevisionSummary[] | null>(null);
   const [detail, setDetail] = useState<RevisionDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  const [restoring, setRestoring] = useState(false);
 
   const load = useCallback(() => {
     getRevisions(postId)
@@ -843,21 +896,12 @@ function RevisionsPanel({
     if (!detail) return;
     const { ok } = await confirm({
       title: 'Restore this revision?',
-      body: 'Its title, content and settings are loaded into the editor. Nothing changes on the site until you save.',
+      body: 'Its title, content, excerpt, categories and tags are loaded into the editor, replacing what is there now. The cover image, status and publish date stay as they are. Nothing changes on the site until you save.',
       confirmLabel: 'Restore',
     });
     if (!ok) return;
-    setRestoring(true);
-    try {
-      const res = await restoreRevision(postId, detail.id);
-      onRestore(res.post);
-      setDetail(null);
-      load();
-    } catch (e) {
-      toast.error(errorMessage(e, 'Could not restore that revision.'));
-    } finally {
-      setRestoring(false);
-    }
+    onRestore(detail.restorable);
+    setDetail(null);
   };
 
   return (
@@ -903,7 +947,7 @@ function RevisionsPanel({
                 Close
               </Button>
               {!disabled && (
-                <Button busy={restoring} onClick={() => void restore()}>
+                <Button onClick={() => void restore()}>
                   Restore the version before this save
                 </Button>
               )}

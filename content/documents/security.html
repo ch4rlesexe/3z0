@@ -1,0 +1,95 @@
+<title>Vulnerability Disclosure Policy - 3Z0</title>
+<main class="legal-content">
+        <p class="last-updated"><strong>Last updated:</strong> April 21, 2026</p>
+
+        <div class="callout">
+            <strong>Quick start:</strong> Email the maintainers via the contact listed in
+            <a href="/.well-known/security.txt"><code>/.well-known/security.txt</code></a>
+            with a clear description, reproduction steps, and impact assessment. We will
+            acknowledge within <strong>3 business days</strong>.
+        </div>
+
+        <h2>Our Commitment</h2>
+        <p>We take the security of our users seriously. If you have discovered a vulnerability
+        in 3Z0, we appreciate your help in disclosing it to us responsibly. We commit to:</p>
+        <ul>
+            <li>Respond to your report within 3 business days.</li>
+            <li>Investigate promptly and keep you informed of the progress.</li>
+            <li>Credit you publicly (if you wish) once a fix has been deployed.</li>
+            <li>Not pursue legal action against researchers acting in good faith under this policy.</li>
+        </ul>
+
+        <h2>Scope</h2>
+        <p>The following are considered in scope:</p>
+        <ul>
+            <li>The production 3Z0 website and its subdomains.</li>
+            <li>The public API endpoints under <code>/api/*</code>.</li>
+            <li>The authentication, 2FA, and account-management flows.</li>
+            <li>File-upload endpoints (profile pictures, featured images).</li>
+        </ul>
+
+        <h3>Out of Scope</h3>
+        <ul>
+            <li>Denial-of-service attacks, volumetric stress tests, and any testing that could
+            degrade availability for other users.</li>
+            <li>Social-engineering attacks against our staff, contributors, or support email.</li>
+            <li>Physical attacks against infrastructure.</li>
+            <li>Reports from automated scanners without a proof-of-concept.</li>
+            <li>Best-practice findings with no demonstrable security impact (e.g., missing
+            <code>X-Powered-By</code>, permissive CORS on public read-only endpoints, lack
+            of SPF/DKIM on non-sending subdomains).</li>
+            <li>Issues in third-party services we do not control.</li>
+        </ul>
+
+        <h2>How to Report</h2>
+        <ol>
+            <li>Use the contact listed in our <a href="/.well-known/security.txt"><code>security.txt</code></a>
+            — this is the canonical channel and is monitored by the security team.</li>
+            <li>Include the following in your report:
+                <ul>
+                    <li>A clear description of the issue.</li>
+                    <li>Precise reproduction steps (including HTTP requests where relevant).</li>
+                    <li>Your assessment of the impact (e.g., who is affected, what can be done).</li>
+                    <li>Your preferred name/handle for credit if we publish a writeup.</li>
+                </ul>
+            </li>
+            <li>If the issue is particularly sensitive, say so up front — we can set up an
+            encrypted channel before you share proof-of-concept material.</li>
+        </ol>
+
+        <div class="callout warn">
+            <strong>Please don't:</strong> publicly disclose the issue, share it with third parties,
+            access user data beyond what's strictly needed to demonstrate impact, or attempt to
+            pivot from one finding to another. Give us a fair opportunity to fix the issue first.
+        </div>
+
+        <h2>Safe Harbor</h2>
+        <p>Activities conducted in a manner consistent with this policy will be considered
+        authorized conduct. We will not initiate or support legal action against researchers
+        acting in good faith. If legal action is initiated by a third party against you in
+        connection with activities conducted under this policy, we will take steps to make
+        it known that your actions were conducted in compliance with it.</p>
+
+        <h2>Disclosure Timeline</h2>
+        <ul>
+            <li><strong>Day 0:</strong> Report received.</li>
+            <li><strong>Within 3 business days:</strong> Initial acknowledgment.</li>
+            <li><strong>Within 10 business days:</strong> Triage and severity assessment shared.</li>
+            <li><strong>Remediation:</strong> Target 30 days for critical/high, 60 days for medium,
+                and best-effort timelines for low-severity issues.</li>
+            <li><strong>Public disclosure:</strong> After a fix is deployed, we coordinate a
+            mutually-acceptable disclosure date — typically within 90 days of the initial report.</li>
+        </ul>
+
+        <h2>Recognition</h2>
+        <p>We maintain a list of researchers who have helped make 3Z0 safer. If you'd like
+        recognition, let us know in your report and we'll add you after the issue is resolved.</p>
+
+        <div class="callout danger">
+            <strong>What not to report here:</strong> account recovery requests, abuse reports
+            (spam/harassment/etc.), or general support questions. Those go to the
+            <a href="/contact">contact page</a>.
+        </div>
+
+        <p>Thanks for making the web safer.</p>
+    </main>

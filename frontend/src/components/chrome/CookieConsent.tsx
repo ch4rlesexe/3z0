@@ -86,7 +86,7 @@ export function CookiePreferences() {
       onOpenChange={setOpen}
       size="sm"
       title="Cookie preferences"
-      description="Choose which cookies 3Z0 may use on this device. You can change this any time from the footer."
+      description="Choose which cookies this site may use on this device. You can change this any time from the footer."
       footer={
         <>
           <Button variant="ghost" onClick={() => save('essential')}>

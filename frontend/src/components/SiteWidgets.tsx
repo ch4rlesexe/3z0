@@ -24,7 +24,6 @@ import { useUnread } from '../lib/api-notify';
 import { paths, useRouter, type Route } from '../lib/router';
 import {
   clearSessionState,
-  consumeOAuthLanding,
   ensureSessionStart,
   isRememberMeFlag,
   useSessionGuard,
@@ -45,13 +44,6 @@ export function SiteWidgets() {
 
   const meKey = me?.userId ?? me?.username ?? null;
   const userId = me?.userId ?? null;
-
-  /* An OAuth landing (?login=success) that still carries its flag starts a
-     fresh, non-remember session window. Runs once on mount; the sign-in
-     dialog's own landing handling (toast, flag cleanup) is unaffected. */
-  useEffect(() => {
-    consumeOAuthLanding();
-  }, []);
 
   /* Cookie preferences via the URL (?show=cookie-prefs, linked by the
      cookie policy page) — open the dialog, then take the flag back out so
@@ -110,8 +102,12 @@ export function SiteWidgets() {
       // Signed-out first, so an already-ended session doesn't also pop the
       // sign-in dialog via the API layer's unauthorized handler.
       setMe(null);
-      void logout().catch(() => undefined);
-      clearSessionState();
+      // Kept if the server can't be told, so the next visit ends the session instead of resuming it.
+      void logout()
+        .then(() => {
+          if (!useStore.getState().me) clearSessionState();
+        })
+        .catch(() => undefined);
       useUnread.getState().reset();
       if (PRIVATE_ROUTES.has(route.name)) navigate(paths.home());
       toast("You've been signed out", {

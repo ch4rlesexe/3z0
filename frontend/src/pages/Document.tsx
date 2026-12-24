@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import DOMPurify from 'dompurify';
 import { ChevronDown } from 'lucide-react';
 import clsx from 'clsx';
+import { SITE_NAME } from '../lib/site';
 import { ApiError, publicDocument } from '../lib/api';
 import { decodeEntities } from '../lib/format';
 import { isClientRoute, Link, paths, useRouter } from '../lib/router';
@@ -168,8 +169,8 @@ export function DocumentPage({ doc }: { doc: string }) {
     publicDocument(doc)
       .then((r) => {
         if (!alive) return;
-        const title = decodeEntities(String(r.title || '')).replace(/\s*[-–|·]\s*3Z0\s*$/i, '').trim() || DOC_TITLES[doc] || '3Z0';
-        document.title = `${title} · 3Z0`;
+        const title = decodeEntities(String(r.title || '')).replace(/\s*[-–|·]\s*3Z0\s*$/i, '').trim() || DOC_TITLES[doc] || SITE_NAME;
+        document.title = `${title} · ${SITE_NAME}`;
         setState({ title, parsed: parse(String(r.html || '')) });
       })
       .catch((e) => {
@@ -185,10 +186,10 @@ export function DocumentPage({ doc }: { doc: string }) {
     };
   }, [doc, tick]);
 
-  const title = state?.title ?? DOC_TITLES[doc] ?? '3Z0';
+  const title = state?.title ?? DOC_TITLES[doc] ?? SITE_NAME;
   // After the app's own title (it runs on route change), and again once the text is in.
   useEffect(() => {
-    document.title = `${title} · 3Z0`;
+    document.title = `${title} · ${SITE_NAME}`;
   }, [title, state, error]);
 
   // Arriving at /privacy#doc-… : go to that heading once the text is in.

@@ -132,7 +132,7 @@ function buildSession(seed, userIndex) {
     const id = post.id;
     const username = seed.usernames.length ? pick(seed.usernames) : 'admin';
     const sessionId = `load_${userIndex}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-    const pagePath = slug ? `/blogs/${slug}` : `/blog-post?id=${id}`;
+    const pagePath = slug ? `/blogs/${slug}` : '/blog';
 
     const steps = [
         { method: 'GET', path: '/health' },

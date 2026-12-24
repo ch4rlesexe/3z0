@@ -1,6 +1,6 @@
 {
   "name": "3z0-blog",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "Open-source blog and research publishing platform with React reader/admin shell, auth, RBAC, and MySQL or PostgreSQL",
   "repository": {
     "type": "git",
@@ -22,8 +22,6 @@
     "test:unit": "jest --config jest.unit.config.js --forceExit",
     "test:integration": "jest --config jest.integration.config.js --forceExit",
     "test:pdf-import": "node scripts/smoke-pdf-import.js",
-    "smoke:writer-ux": "node scripts/smoke-writer-ux.js",
-    "smoke:writer-ux:auth": "node scripts/smoke-writer-ux-auth.js",
     "live-smoke": "node scripts/live-smoke.js",
     "live-auth-smoke": "node scripts/live-auth-smoke.js",
     "live-full-check": "node scripts/live-full-check.js",
@@ -80,7 +78,6 @@
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.3.1",
-    "ejs": "^3.1.9",
     "express": "^4.18.2",
     "express-rate-limit": "^7.1.5",
     "express-session": "^1.17.3",
@@ -88,7 +85,7 @@
     "helmet": "^7.1.0",
     "ioredis": "^5.10.1",
     "jsonwebtoken": "^9.0.2",
-    "marked": "^15.0.12",
+    "marked": "^18.4.4",
     "morgan": "^1.10.0",
     "multer": "^2.1.1",
     "mysql2": "^3.6.5",

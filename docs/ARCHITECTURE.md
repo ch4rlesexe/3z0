@@ -13,10 +13,10 @@ flowchart TD
   E --> F[CSRF-style X-Requested-With for mutating /api]
   F --> G[Route-specific limiters and routers]
   G --> H{Response type}
-  H -->|Static JS/CSS/images| I[Long-lived Cache-Control]
+  H -->|Built files, images| I[Cache-Control by file name]
   H -->|Legacy /page.html| J[301 to clean URL]
-  H -->|HTML page| K[sendHtml + CSP nonce + link rewrite]
-  H -->|/blogs/:slug| L[SSR EJS + post cache]
+  H -->|Any page| K[sendReaderShell: the built app]
+  H -->|/blogs/:slug| L[The app + the article's own head tags]
   H -->|/api/*| M[JSON]
   I --> N[404 or global error handler]
   J --> N
@@ -39,10 +39,10 @@ Responsibilities include:
 - **Rate limits** — Broad `/api/` limiter plus tighter buckets for auth, contact writes, CSP reports, etc.
 - **CSRF-style gate** — `X-Requested-With` on state-changing `/api` requests (see **`docs/SECURITY.md`**).
 - **Maintenance mode** — Middleware that can return **503** for HTML navigations when a site setting is enabled, while still allowing assets and admin/auth APIs through.
-- **Clean public URLs** — **`lib/public-clean-urls.js`** maps legacy **`/page.html`** paths to extensionless routes (e.g. **`/blog`**, **`/account`**) via **`publicHtmlRedirectMiddleware`** (301). Admin pages under **`/admin/`** and partials under **`/styling/`** keep **`.html`** paths. **`sendHtml`** runs **`rewritePublicHtmlLinks`** so served HTML links and canonicals point at clean URLs.
-- **Static files** — **`express.static`** on **`public/`** and **`/uploads`**. JS, CSS, fonts, and images get long-lived **`Cache-Control`** via **`lib/static-cache-headers.js`**; HTML still flows through **`sendHtml`** (CSP nonces, no long-lived HTML cache).
-- **HTML pages** — Explicit **`app.get('/blog', …)`** routes and a catch-all for clean paths call **`sendHtml`** to read **`public/*.html`**, inject CSP nonces, and rewrite links.
-- **Blog SSR** — **`GET /blogs/:slug`** renders **`views/blog-post.ejs`** for published posts (co-authors, comment lock, view counts). Hot reads use **`lib/post-public-cache.js`** (Redis + in-process, version-based invalidation).
+- **Old addresses** — **`lib/public-clean-urls.js`** sends **`/page.html`** to its page (**`/blog.html`** → **`/blog`**, 301).
+- **Static files** — **`express.static`** on **`public/`** and **`/uploads`**. Built files have a hash in their name and are cached for a year; other files for a day (**`lib/static-cache-headers.js`**). Files ending in **`.html`** are never served from there.
+- **Pages** — Every page, the staff panel and 404s included, is **`public/app-shell/index.html`**, sent by **`sendReaderShell`** (**`lib/reader-shell.js`**) with the site's name, tagline, theme and sign-up switch filled in. Without a build it answers **503** and says to run **`npm run build:frontend`**. Legal texts come from **`content/documents/`** through **`GET /api/public-documents/:name`**.
+- **Article pages** — **`GET /blogs/:slug`** also puts the article's title, description, canonical, Open Graph / Twitter tags and JSON-LD in the head, for link previews and search engines. Hot reads use **`lib/post-public-cache.js`** (Redis + in-process, version-based invalidation).
 - **API mounts** — **`/api/auth`**, **`/api/posts`**, **`/api/admin`**, **`/api/users`**, **`/api/ignore`**, analytics, notifications, follows, comments, **`/api/2fa`**, announcements, and **`/api/contact`** (contact is mounted with its own read/write limiters earlier in the file).
 - **Scheduled work** — A timer publishes **scheduled** posts when **`published_at`** is due (non-test environments).
 
@@ -65,7 +65,7 @@ Responsibilities include:
 
 **`POST /api/posts/grammar-check`** (in **`posts.js`**) proxies **LanguageTool** for contributors with **`posts.create`**; see **`lib/grammar-check.js`** and **`LANGUAGETOOL_*`** in **`env.example`**.
 
-Admin UI static assets live under **`public/admin/`** (URLs still use **`.html`**, e.g. **`/admin/dashboard.html`**). **`server.js`** serves HTML at **`ADMIN_BASE_PATH`** (default **`/admin`**) and mounts **`${ADMIN_BASE_PATH}/api`** with **`requireAdminAuth`** so in-process admin XHR can share the same JWT + role + 2FA checks as the panel shell.
+The staff panel is part of the same app (**`frontend/src/admin`**). **`server.js`** serves it at **`ADMIN_BASE_PATH`** (default **`/admin`**) behind **`requireAdminAuth`**: JWT, role and 2FA checks. Its old **`.html`** addresses still work.
 
 ## Authentication middleware (`middleware/auth.js`)
 
@@ -86,7 +86,7 @@ Tune cache TTLs with **`POST_LIST_CACHE_TTL_SEC`**, **`POST_PUBLIC_CACHE_TTL_SEC
 ## First-run setup
 
 - **`setup.js`** (CLI) writes a starter **`.env`** and runs **`init-db`**; it does **not** create an admin user.
-- **`POST /api/setup`** (browser wizard) creates the first admin when no admin exists; it uses a bounded JSON body and **requires** the same **`X-Requested-With: XMLHttpRequest`** CSRF header as other mutating API routes (see **`public/setup.html`**).
+- **`POST /api/setup`** (browser wizard, **`frontend/src/pages/Setup.tsx`**) creates the first admin when no admin exists; it uses a bounded JSON body and **requires** the same **`X-Requested-With: XMLHttpRequest`** CSRF header as other mutating API routes.
 
 ## Tests
 

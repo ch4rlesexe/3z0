@@ -13,6 +13,7 @@ import { Link, paths, useRouter } from '../lib/router';
 import { useStore } from '../lib/store';
 import { Button, Notice, TextField } from '../ui/kit';
 import { AuthPanel, AuthShell, inlineLink } from '../components/account/AuthShell';
+import { ResendVerificationForm } from '../components/account/ResendVerification';
 import { PasswordField, PasswordMeter, passwordProblem } from '../components/account/PasswordField';
 
 /** Read `token` from the hash, then the query, then (for reset links) the last path segment. */
@@ -332,8 +333,13 @@ export function VerifyEmailPage() {
         <XCircle className="mt-0.5 size-5 shrink-0 text-danger" /> {state.message}
       </p>
       <p className="mt-4 text-[14.5px] leading-relaxed text-ink-3">
-        Verification links last 24 hours. If yours has expired, contact us and we’ll help you finish setting up your account.
+        Links last 24 hours, and only the newest one works. Enter the email you signed up with to get a new one.
       </p>
+      <div className="mt-6">
+        <AuthPanel>
+          <ResendVerificationForm />
+        </AuthPanel>
+      </div>
       <div className="mt-8 flex flex-wrap gap-2">
         <Link to={paths.login()} className="pressable inline-flex h-11 items-center rounded-full bg-ink px-5 text-[15px] font-medium text-bg">
           Go to sign in

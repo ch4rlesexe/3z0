@@ -20,7 +20,7 @@ So operators can start with `.env` only, then move SMTP to the **admin settings*
 
 At the SMTP choke point, **`sendEmail`** (and related helpers) enforce caps **before** Nodemailer runs:
 
-- **Per recipient + category** — Categories include **`critical`** (verification, password reset, reactivation; tightest), **`admin`**, **`notification`**, and **`default`**. This limits mailbox-DoS via your own “forgot password” or notification spam to a single address.
+- **Per recipient + category** — Categories include **`critical`** (verification, password reset, reactivation; tightest), **`security`** (alerts), **`admin`**, **`notification`**, and **`default`**. This limits mailbox-DoS via your own “forgot password” or notification spam to a single address.
 - **Global** — Total sends per hour across all recipients, protecting provider reputation and quotas.
 
 In-memory counters are used by default; when Redis is enabled, **`lib/email-rate-limit-redis.js`** can participate in recipient slot checks (see `tryConsumeEmailSlots` usage in `config/email.js`).
@@ -31,6 +31,7 @@ In-memory counters are used by default; when Redis is enabled, **`lib/email-rate
 |--------|----------------|----------|
 | **`sendVerificationEmail`** | Registration / resend | `critical` |
 | **`sendPasswordResetEmail`** | Forgot password | `critical` |
+| **`sendSecurityAlert`** (`lib/security-alerts.js`) | New sign-in, password, email and 2FA changes | `security` |
 | **`sendContactReplyEmail`** | Admin contact reply | `admin` |
 | **`sendNotificationEmail`** | Comments, mentions, follows (if email channel on) | `notification` |
 | **`sendTestEmail`** | Admin “test SMTP” | `admin` |

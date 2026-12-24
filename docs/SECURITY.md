@@ -22,23 +22,23 @@ This document describes the main security controls in this codebase and where th
 
 For **POST**, **PUT**, **PATCH**, and **DELETE** under **`/api/`**, the app accepts either:
 
-1. A session-bound **`X-CSRF-Token`** (issued by **`GET /api/csrf`** and injected as `<meta name="csrf-token">` on HTML via `sendHtml`), or
+1. A session-bound **`X-CSRF-Token`** (issued by **`GET /api/csrf`**), or
 2. Legacy **`X-Requested-With: XMLHttpRequest`** (same-origin custom header; still useful for older clients).
 
-First-party pages load **`/js/csrf.js`**, which prefers the meta token / `/api/csrf` and attaches **`X-CSRF-Token`** together with **`X-Requested-With`**. Browsers do not send arbitrary cross-origin custom headers without a successful CORS preflight; disallowed origins do not get ACAO, so simple malicious sites cannot drive state-changing requests with the user’s cookies alone.
+The app (**`frontend/src/lib/api.ts`**) sends both headers. Browsers do not send arbitrary cross-origin custom headers without a successful CORS preflight; disallowed origins do not get ACAO, so simple malicious sites cannot drive state-changing requests with the user’s cookies alone.
 
 **Exemptions** (still reviewed case-by-case) include, among others:
 
 - **`/api/security/csp-report`** (browser reports may not set custom headers)
-- Public analytics ingest and **`/api/analytics/session/end`** (beacon cannot set headers). Ingest endpoints return **204** on success and when rate-limited (no JSON **429** in the browser console). The client batches routine events in **`public/js/analytics.js`**.
+- Public analytics ingest and **`/api/analytics/session/end`** (beacon cannot set headers). Ingest endpoints return **204** on success and when rate-limited (no JSON **429** in the browser console).
 
-**Not exempt:** login, register, forgot-password, reset-password, and verify — same-origin pages must send **`X-Requested-With`** (see **`public/js/auth.js`**, **`public/forgot-password.html`**, **`public/reset-password.html`**, **`public/verify-email.html`**). Legacy **`GET /api/auth/reset-password/:token`** and **`GET /api/auth/reactivate/:token`** return **410**; tokens belong in the URL **hash** on static pages, not in API path segments (access logs redact legacy path patterns).
+**Not exempt:** login, register, forgot-password, reset-password, and verify. Legacy **`GET /api/auth/reset-password/:token`** and **`GET /api/auth/reactivate/:token`** return **410**; tokens belong in the URL **hash**, not in API path segments (access logs redact legacy path patterns).
 
-First-party front-end code should send **`X-Requested-With`** on all state-changing API calls (see `public/js/auth.js`, `public/js/main.js`, admin common helpers, **`public/setup.html`**, etc.).
+Front-end code should send **`X-Requested-With`** on all state-changing API calls; use the helpers in **`frontend/src/lib/api.ts`**.
 
 ## First-run setup
 
-- **`POST /api/setup`** creates the initial admin when no admin exists. It is **not** CSRF-exempt: **`public/setup.html`** sends **`X-Requested-With`**.
+- **`POST /api/setup`** creates the initial admin when no admin exists. It is **not** CSRF-exempt.
 - In **production**, **`SETUP_SECRET`** must be set; the client sends the same value as **`setup_secret`** (JSON) or **`X-Setup-Secret`**. Wrong secret → **403**; missing server config → **503**.
 - **`setupLimiter`** caps attempts (8/hour per IP). See **`README.md`** → *First-run setup*.
 
@@ -48,7 +48,8 @@ Per-account failed password attempts are tracked in **`routes/auth.js`** with co
 
 ## Two-factor authentication (TOTP)
 
-- **Enrollment and verification** — **`routes/two-factor.js`**. Secrets and backup codes are stored server-side; QR and manual entry material are shown only during setup.
+- **Enrollment and verification** — **`routes/two-factor.js`**. Secrets and backup codes are stored server-side; QR and manual entry material are shown only during setup. Setup needs the account password, or a code emailed to the account for people who sign in with Google or GitHub only (**`lib/account-confirm.js`**).
+- **Removal by staff** — needs a code emailed to the owner. After staff change an account's email address, that code cannot be requested for 7 days (**`lib/admin-mfa-disable.js`**), so a new address cannot be used to take over the account.
 - **Enforcement** — **`middleware/auth.js`** can require 2FA for all users or admins based on **site settings** (cached via **`lib/shared-site-settings-cache.js`**, Redis-aware). Certain paths are **allow-listed** so users can reach **`/api/2fa/*`**, logout, and minimal public config without already having 2FA satisfied.
 
 ## Registration CAPTCHA (Turnstile)
@@ -63,9 +64,9 @@ When **`TURNSTILE_SECRET_KEY`** and **`TURNSTILE_SITE_KEY`** are set, registrati
 
 ## Content Security Policy (CSP)
 
-Per-response nonces are applied to static `script` and `style` tags in HTML via **`injectNonce`** / **`injectCspNonceMeta`** in **`lib/send-html.js`** (wired through **`createSendHtml`** from **`server.js`**). The meta tag **`csp-nonce`** lets client scripts (for example **`public/js/notifications-toast.js`**) attach the same nonce to dynamically created `style` elements, satisfying **`style-src-elem`** without **`unsafe-inline`** for those blocks.
+Scripts load from this site and from Cloudflare Turnstile only. Inline scripts need the per-response nonce, which the article page uses for its JSON-LD (**`lib/reader-shell.js`**).
 
-**`script-src-attr`** and **`style-src-attr`** are both **`'none'`**: inline **`on*`** handlers use delegated **`data-action`** listeners, and **`style="..."`** attributes are replaced with CSS utility classes. Dynamic colors/backgrounds are declared with **`data-color`**, **`data-bg-color`**, **`data-border-color`**, and **`data-bg-image`** and applied through the CSSOM by **`public/js/image-fallback.js`** (**`applyDataStyles`**). Quill post colors follow the same path (**`lib/quill-content.js`** emits data attrs; **`lib/sanitize.js`** migrates legacy **`style="color/background-color"`**). Do not reintroduce **`style="..."`** in HTML or JS templates. Defense in depth for user HTML remains **`lib/sanitize.js`** on the server.
+**`script-src-attr`** is **`'none'`**: inline **`on*`** handlers never run. The app sets style attributes for its animations, so its pages allow inline **styles** (**`relaxStyleCsp`** in **`lib/reader-shell.js`**); other responses do not. User HTML is cleaned on the server by **`lib/sanitize.js`** and again in the browser by DOMPurify.
 
 Violations may be **POST**ed to **`/api/security/csp-report`**, rate-limited, parsed best-effort, and summarized via **`lib/security-log.js`**. The endpoint is exempt from the **`X-Requested-With`** requirement so browsers can report.
 

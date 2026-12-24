@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
  * Migration: ensure notifications.type supports coauthor_removed and system.
- * - MySQL: widen ENUM via MODIFY COLUMN
+ * - MySQL: the ENUM becomes VARCHAR(64), as the server also does on startup
  * - PostgreSQL: ADD VALUE on native enum, or no-op when type is VARCHAR/TEXT
  */
 
 require('dotenv').config();
 const pool = require('../../config/database');
 const { getDbDriver, closeDatabase } = require('../../config/database');
+const { ensureEventTypeColumns } = require('../../lib/ensure-event-type-columns');
 
 const REQUIRED_TYPES = [
     'wall_comment',
@@ -22,21 +23,6 @@ const REQUIRED_TYPES = [
     'coauthor_removed',
     'system',
 ];
-
-const MYSQL_ENUM_SQL = `ALTER TABLE notifications
-    MODIFY COLUMN type ENUM(
-        'wall_comment',
-        'follow',
-        'post_like',
-        'comment_like',
-        'mention',
-        'comment',
-        'warning',
-        'wall_reply',
-        'coauthor_invite',
-        'coauthor_removed',
-        'system'
-    ) NOT NULL`;
 
 async function ensurePostgresEnumValues(enumTypeName) {
     const [existingRows] = await pool.execute(
@@ -90,8 +76,8 @@ async function migrate() {
             return;
         }
 
-        await pool.execute(MYSQL_ENUM_SQL);
-        console.log('[notification-types] MySQL ENUM updated (coauthor_removed, system)');
+        await ensureEventTypeColumns((sql) => pool.execute(sql));
+        console.log('[notification-types] MySQL event type columns are VARCHAR(64)');
     } catch (error) {
         if (/duplicate|already exists|42710|42P07/i.test(String(error.message || ''))) {
             console.log('[notification-types] Already applied — skipping');

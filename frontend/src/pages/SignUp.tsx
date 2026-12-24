@@ -14,6 +14,8 @@ import { AuthPanel, AuthShell, inlineLink } from '../components/account/AuthShel
 import { OAuthButtons } from '../components/account/OAuthButtons';
 import { PasswordField, PasswordMeter, passwordProblem } from '../components/account/PasswordField';
 import { readTurnstileToken, Turnstile } from '../components/Turnstile';
+import { SIGNUP_OPEN, SITE_NAME } from '../lib/site';
+import { ResendVerificationButton } from '../components/account/ResendVerification';
 
 type Field = 'first' | 'last' | 'username' | 'email' | 'password' | 'confirm' | 'terms';
 type Errors = Partial<Record<Field | 'form', string>>;
@@ -215,12 +217,15 @@ export function SignUpPage() {
             account, then sign in.
           </p>
           <p className="mt-3 text-[14px] leading-relaxed text-ink-3">
-            The link works for 24 hours. If it doesn’t arrive in a few minutes, check your spam folder. Still nothing?{' '}
+            The link works for 24 hours. If it doesn’t arrive in a few minutes, check your spam folder or send it again. Still nothing?{' '}
             <Link to={paths.contact()} className={inlineLink}>
               Contact us
             </Link>
             .
           </p>
+          <div className="mt-4">
+            <ResendVerificationButton email={doneEmail} />
+          </div>
           <Button variant="primary" size="lg" className="mt-6" onClick={() => navigate(paths.login())}>
             Go to sign in
           </Button>
@@ -238,6 +243,21 @@ export function SignUpPage() {
           </Button>
           <Button size="lg" onClick={() => navigate(paths.account())}>
             Account settings
+          </Button>
+        </div>
+      </AuthShell>
+    );
+  }
+
+  if (!SIGNUP_OPEN) {
+    return (
+      <AuthShell title="Sign-ups are closed." lede={`${SITE_NAME} isn’t accepting new accounts right now.`}>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" size="lg" onClick={() => navigate(paths.login())}>
+            Sign in
+          </Button>
+          <Button size="lg" onClick={() => navigate(paths.contact())}>
+            Contact us
           </Button>
         </div>
       </AuthShell>
@@ -415,7 +435,7 @@ export function SignUpPage() {
               onChange={setNewsletter}
               disabled={busy}
               label="Email me the newsletter"
-              hint="Occasional updates from 3Z0. Unsubscribe any time."
+              hint={`Occasional updates from ${SITE_NAME}. Unsubscribe any time.`}
             />
           </div>
 

@@ -15,6 +15,18 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: '../public/app-shell',
       emptyOutDir: true,
+      // Libraries change far less often than the site, so they keep their own
+      // files and stay in the visitor's cache across releases.
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 2 },
+              { name: 'motion', test: /node_modules[\\/](motion|motion-dom|motion-utils|framer-motion)[\\/]/, priority: 1 },
+            ],
+          },
+        },
+      },
     },
     server: {
       port: 5174,

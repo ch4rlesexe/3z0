@@ -5,7 +5,7 @@
 import { ArrowUpRight } from 'lucide-react';
 import { LAYERS } from '../lib/files';
 import { Link, paths } from '../lib/router';
-import { PUBLIC_GITHUB_URL } from '../lib/site';
+import { PUBLIC_GITHUB_URL, SITE_NAME } from '../lib/site';
 import { LogoMark } from '../components/Art';
 import { Avatar, Eyebrow } from '../ui/kit';
 
@@ -20,7 +20,7 @@ export function About() {
   return (
     <div className="mx-auto max-w-6xl px-5 pb-24 pt-10 sm:px-6 sm:pt-16">
       <header className="max-w-3xl">
-        <Eyebrow>About 3Z0</Eyebrow>
+        <Eyebrow>About {SITE_NAME}</Eyebrow>
         <h1 className="display mt-4 text-[clamp(2.8rem,6vw,5.4rem)] leading-[1] text-ink">Get to know our story and mission.</h1>
       </header>
 
@@ -97,7 +97,7 @@ export function About() {
           <div>
             <Eyebrow>Get involved</Eyebrow>
             <h2 id="involved-title" className="display mt-3 text-[clamp(2rem,3.4vw,2.8rem)] leading-[1.05] text-ink">
-              Write for 3Z0, or just say hello.
+              Write for {SITE_NAME}, or just say hello.
             </h2>
             <p className="mt-3 max-w-[52ch] text-[15px] leading-relaxed text-ink-2">
               Questions, feedback and contributor applications all come through the contact form. Security reports have{' '}

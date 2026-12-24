@@ -5,6 +5,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import DOMPurify from 'dompurify';
 import { toast } from 'sonner';
+import { SITE_NAME } from '../lib/site';
 import { field } from '../components/SignIn';
 import { ApiError, fetchNotifications, getThread, publicDocument, reactivateAccount, replyToThread } from '../lib/api';
 import { useRouter } from '../lib/router';
@@ -99,8 +100,8 @@ export function DocumentPage({ doc }: { doc: string }) {
   }, [doc]);
   return (
     <article className="mx-auto max-w-3xl px-5 pt-10 pb-20 sm:px-6 sm:pt-16">
-      <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-signal">3Z0</p>
-      <h1 className="display mt-3 text-5xl text-ink">{DOC_TITLES[doc] || '3Z0'}</h1>
+      <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-signal">{SITE_NAME}</p>
+      <h1 className="display mt-3 text-5xl text-ink">{DOC_TITLES[doc] || SITE_NAME}</h1>
       <div className="prose mt-8 text-ink-2" dangerouslySetInnerHTML={{ __html: html }} />
     </article>
   );

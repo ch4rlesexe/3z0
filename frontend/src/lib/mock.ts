@@ -74,17 +74,6 @@ export const USERS: Record<string, Author> = {
   },
 };
 
-export const ME: Author = {
-  username: 'you',
-  displayName: 'You',
-  role: 'Reader',
-  bio: 'Exploring the 3Z0 index.',
-  joinedAt: ago(30 * DAY),
-  postsCount: 0,
-  followers: 12,
-  following: 4,
-};
-
 function reactions(seed: number, total: number): ReactionCounts {
   const r = mulberry32(seed);
   const w = [5, 3.2, 1.6, 1.1, 0.4, 0.25, 0.9].map((x) => x * (0.6 + r() * 0.8));

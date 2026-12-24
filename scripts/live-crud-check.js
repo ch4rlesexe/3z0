@@ -6,6 +6,9 @@
 require('dotenv').config();
 const jwt = require('jsonwebtoken');
 const pool = require('../config/database');
+const { isPostgres } = require('../lib/db-dialect');
+
+const INT_TYPE = isPostgres() ? 'INTEGER' : 'SIGNED';
 
 const BASE = (process.env.SMOKE_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
 const results = [];
@@ -41,7 +44,7 @@ async function getAdmin() {
     const [admins] = await pool.execute(`
         SELECT u.id, u.username, u.email, u.display_name, u.first_name, u.last_name, u.bio
         FROM users u
-        WHERE COALESCE(CAST(u.is_admin AS INTEGER), 0) != 0
+        WHERE COALESCE(CAST(u.is_admin AS ${INT_TYPE}), 0) != 0
         ORDER BY u.id LIMIT 1
     `);
     let admin = admins && admins[0];
@@ -73,7 +76,7 @@ async function getAdmin() {
 async function pickCategory() {
     try {
         const [rows] = await pool.execute(
-            `SELECT name FROM categories WHERE COALESCE(CAST(is_active AS INTEGER), 1) != 0 ORDER BY name LIMIT 1`
+            `SELECT name FROM categories WHERE COALESCE(CAST(is_active AS ${INT_TYPE}), 1) != 0 ORDER BY name LIMIT 1`
         );
         if (rows && rows[0] && rows[0].name) return String(rows[0].name);
     } catch (_) { /* fall through */ }
@@ -148,7 +151,7 @@ async function pickCategory() {
     ok('user posts list', r.res.status === 200, `status=${r.res.status}`);
 
     r = await j(`${BASE}/account`, { headers: hdr });
-    ok('account page', r.res.status === 200 && String(r.body).includes('csrf'), `status=${r.res.status}`);
+    ok('account page', r.res.status === 200 && String(r.body).includes('id="root"'), `status=${r.res.status}`);
 
     // --- Notifications / social reads ---
     r = await j(`${BASE}/api/notifications`, { headers: hdr });

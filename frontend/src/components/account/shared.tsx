@@ -7,6 +7,7 @@ import { ApiError, logout } from '../../lib/api';
 import { useRouter } from '../../lib/router';
 import { useStore } from '../../lib/store';
 import { Button, Card } from '../../ui/kit';
+import { SITE_NAME } from '../../lib/site';
 
 /** A titled block inside a settings section. */
 export function SettingsCard({
@@ -95,7 +96,7 @@ export function BackupCodes({ codes }: { codes: string[] }) {
     }
   };
   const download = () => {
-    const blob = new Blob([`3Z0 backup codes\nEach code works once.\n\n${text}\n`], { type: 'text/plain' });
+    const blob = new Blob([`${SITE_NAME} backup codes\nEach code works once.\n\n${text}\n`], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

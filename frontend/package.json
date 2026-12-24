@@ -1,14 +1,19 @@
 {
   "name": "3z0-frontend",
   "private": true,
-  "version": "2.0.2",
+  "version": "2.0.3",
   "type": "module",
+  "sideEffects": [
+    "*.css",
+    "./src/main.tsx",
+    "./src/landing/gsap.ts"
+  ],
   "description": "3Z0 reader and admin UI (Vite/React). Builds into public/app-shell/.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -33,6 +38,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.3.1",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",

@@ -32,14 +32,14 @@ import {
   UsersRound,
   X,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { adminGet, ApiError } from './api';
-import { logout } from '../lib/api';
 import { useStore } from '../lib/store';
 import { Link, paths, useRouter } from '../lib/router';
 import { LogoMark } from '../components/Art';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { useSignOut } from '../components/chrome/AccountMenu';
 import { ErrorState, LoadingBlock } from '../ui/kit';
+import { SITE_NAME } from '../lib/site';
 
 /* ─── Permissions ──────────────────────────────────────────────────── */
 
@@ -110,7 +110,7 @@ export function AdminApp({ page, rest }: { page: string; rest: string[] }) {
   const me = useStore((s) => s.me);
   const [check, setCheck] = useState<Check>({ state: 'loading' });
   const [navOpen, setNavOpen] = useState(false);
-  const { navigate, path } = useRouter();
+  const { path } = useRouter();
 
   // Who is this, and what may they do? Re-checked every minute like the old panel.
   useEffect(() => {
@@ -161,26 +161,17 @@ export function AdminApp({ page, rest }: { page: string; rest: string[] }) {
   const visible = ADMIN_PAGES.filter((p) => !p.perms || ctx.can(...p.perms));
 
   useEffect(() => {
-    document.title = `${def?.label ?? 'Not found'} · 3Z0 Admin`;
+    document.title = `${def?.label ?? 'Not found'} · ${SITE_NAME} Admin`;
   }, [def]);
 
-  const signOut = async () => {
-    try {
-      await logout();
-    } catch {
-      /* the cookie is cleared server-side either way */
-    }
-    useStore.getState().setMe(null);
-    toast.success('Signed out');
-    navigate('/');
-  };
+  const signOut = useSignOut();
 
   const sidebar = (
     <nav aria-label="Admin" className="flex h-full flex-col">
       <Link to={paths.admin() ?? '/'} className="flex items-center gap-2.5 px-5 pb-6 pt-6">
         <LogoMark className="size-7 text-brand-bright" />
         <span className="text-[15px] font-semibold text-ink">
-          3Z0 <span className="font-normal text-ink-3">Admin</span>
+          {SITE_NAME} <span className="font-normal text-ink-3">Admin</span>
         </span>
       </Link>
       <ul className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
@@ -275,7 +266,7 @@ export function AdminApp({ page, rest }: { page: string; rest: string[] }) {
                 Back to site
               </Link>
               <button
-                onClick={signOut}
+                onClick={() => void signOut()}
                 className="pressable inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm text-ink-2 hover:bg-surface-2 hover:text-ink"
               >
                 <LogOut className="size-4" /> Sign out

@@ -39,6 +39,8 @@ export interface Post {
   title: string;
   excerpt: string;
   contentHtml: string;
+  /** False for a post that came from a list: its body still has to be loaded. */
+  hasBody?: boolean;
   category: string;
   tags: string[];
   publishedAt: string;

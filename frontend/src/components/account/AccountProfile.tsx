@@ -19,8 +19,10 @@ import {
   type AccountProfile,
   type ImageKind,
 } from '../../lib/api-account';
+import { ApiError, requestAccountCode } from '../../lib/api';
 import { useStore } from '../../lib/store';
 import { Avatar, Button, Notice, Switch, TextArea, TextField, useConfirm } from '../../ui/kit';
+import { PasswordField } from './PasswordField';
 import { errorText, SettingsCard } from './shared';
 
 const NAME_RE = /^[\p{L}\p{N} ._'-]+$/u;
@@ -358,9 +360,12 @@ function EmailCard({ profile, onChange }: { profile: AccountProfile; onChange: P
   const setMe = useStore((s) => s.setMe);
   const [step, setStep] = useState<'closed' | 'email' | 'code'>(profile.pendingEmail ? 'code' : 'closed');
   const [newEmail, setNewEmail] = useState(profile.pendingEmail);
+  const [proof, setProof] = useState('');
+  /** Confirm with a code sent to the current address, for accounts without a known password. */
+  const [byCode, setByCode] = useState(false);
   const [code, setCode] = useState('');
-  const [busy, setBusy] = useState<'send' | 'confirm' | null>(null);
-  const [error, setError] = useState<{ field: 'email' | 'code'; text: string } | null>(null);
+  const [busy, setBusy] = useState<'send' | 'confirm' | 'proof' | null>(null);
+  const [error, setError] = useState<{ field: 'email' | 'proof' | 'code'; text: string } | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
 
@@ -378,17 +383,48 @@ function EmailCard({ profile, onChange }: { profile: AccountProfile; onChange: P
       setStep('email');
       return;
     }
+    if (!proof.trim()) {
+      setError({ field: 'proof', text: byCode ? 'Enter the code we sent to your current address.' : 'Enter your password.' });
+      setStep('email');
+      return;
+    }
     setBusy('send');
     setError(null);
     try {
-      const r = await requestEmailChange(target);
+      const r = await requestEmailChange(target, byCode ? { code: proof.trim() } : { password: proof });
       setNewEmail(r.pendingEmail);
       setCode('');
+      // An emailed code works once, so sending again needs a new one.
+      if (byCode) setProof('');
       setStep('code');
       toast.success('Code sent', { description: `Check ${r.pendingEmail}.` });
     } catch (err) {
-      setError({ field: 'email', text: errorText(err, 'Could not send a code. Try again.') });
+      const needsProof = err instanceof ApiError && !!err.data?.confirmationRequired;
+      setError({ field: needsProof ? 'proof' : 'email', text: errorText(err, 'Could not send a code. Try again.') });
       setStep('email');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const close = () => {
+    setStep('closed');
+    setProof('');
+    setByCode(false);
+    setCode('');
+    setError(null);
+  };
+
+  const emailCodeInstead = async () => {
+    setBusy('proof');
+    setError(null);
+    try {
+      await requestAccountCode('email');
+      setByCode(true);
+      setProof('');
+      toast.success('Code sent', { description: `Check ${profile.email}.` });
+    } catch (err) {
+      setError({ field: 'proof', text: errorText(err, 'Could not send a code. Try again.') });
     } finally {
       setBusy(null);
     }
@@ -409,8 +445,7 @@ function EmailCard({ profile, onChange }: { profile: AccountProfile; onChange: P
       onChange({ email: r.email, pendingEmail: '' });
       const cur = useStore.getState().me;
       if (cur) setMe({ ...cur, email: r.email });
-      setStep('closed');
-      setCode('');
+      close();
       setNewEmail('');
       toast.success('Email address updated');
     } catch (err) {
@@ -424,7 +459,7 @@ function EmailCard({ profile, onChange }: { profile: AccountProfile; onChange: P
   return (
     <SettingsCard
       title="Email"
-      description="Used to sign in and for account messages. A new address must be confirmed with a code sent to it."
+      description="Used to sign in and for account messages. Changing it takes your password and a code sent to the new address."
       actions={
         step === 'closed' ? (
           <Button
@@ -458,11 +493,56 @@ function EmailCard({ profile, onChange }: { profile: AccountProfile; onChange: P
             error={error?.field === 'email' ? error.text : undefined}
             disabled={!!busy}
           />
+          {byCode ? (
+            <TextField
+              label={`Code sent to ${profile.email}`}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={proof}
+              onChange={(e) => {
+                setProof(e.target.value.replace(/\D/g, '').slice(0, 6));
+                setError(null);
+              }}
+              error={error?.field === 'proof' ? error.text : undefined}
+              placeholder="123456"
+              className="max-w-48 font-mono tracking-[0.3em]"
+              disabled={!!busy}
+            />
+          ) : (
+            <PasswordField
+              label="Your password"
+              autoComplete="current-password"
+              value={proof}
+              onChange={(e) => {
+                setProof(e.target.value);
+                setError(null);
+              }}
+              error={error?.field === 'proof' ? error.text : undefined}
+              disabled={!!busy}
+            />
+          )}
+          <button
+            type="button"
+            className="text-[13px] text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink disabled:opacity-60"
+            disabled={!!busy}
+            onClick={() => {
+              if (!byCode) {
+                void emailCodeInstead();
+                return;
+              }
+              setByCode(false);
+              setProof('');
+              setError(null);
+            }}
+          >
+            {busy === 'proof' ? 'Sending a code…' : byCode ? 'Use my password instead' : 'No password? Email a code to my current address'}
+          </button>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary" busy={busy === 'send'}>
-              Send code
+            <Button type="submit" variant="primary" busy={busy === 'send'} disabled={!!busy}>
+              Continue
             </Button>
-            <Button variant="ghost" onClick={() => setStep('closed')} disabled={!!busy}>
+            <Button variant="ghost" onClick={close} disabled={!!busy}>
               Cancel
             </Button>
           </div>

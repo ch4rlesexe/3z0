@@ -12,6 +12,7 @@ import { THREAD_REPLY_MAX, loadThread, sendThreadReply, type Thread } from '../l
 import { decodeEntities } from '../lib/format';
 import { Link, paths } from '../lib/router';
 import { useStore } from '../lib/store';
+import { SITE_NAME } from '../lib/site';
 import { Avatar, Badge, Button, Eyebrow, IconButton, LoadingBlock, Notice, TextArea, formatDateTime } from '../ui/kit';
 import { LogoMark } from '../components/Art';
 
@@ -150,7 +151,7 @@ export function ThreadPage({ token }: { token: string }) {
   }, [checked, me, load]);
 
   useEffect(() => {
-    if (thread) document.title = `${decodeEntities(thread.subject)} · Support · 3Z0`;
+    if (thread) document.title = `${decodeEntities(thread.subject)} · Support · ${SITE_NAME}`;
   }, [thread]);
 
   const closed = thread?.status === 'closed';
@@ -301,7 +302,7 @@ export function ThreadPage({ token }: { token: string }) {
         {thread.responses.map((r) => (
           <Message
             key={r.id}
-            who={r.fromRequester ? 'You' : decodeEntities(r.staffName) || '3Z0 Team'}
+            who={r.fromRequester ? 'You' : decodeEntities(r.staffName) || `${SITE_NAME} Team`}
             when={r.createdAt}
             body={decodeEntities(r.body)}
             mine={r.fromRequester}

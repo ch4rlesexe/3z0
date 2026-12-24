@@ -24,16 +24,14 @@ const { createLimiter } = require('../lib/rate-limit');
 const { methodRateLimit, createIpLimiter, createUserOrIpLimiter } = require('../lib/route-rate-limits');
 const pool = require('../config/database');
 const { getDbDriver } = require('../config/database');
-const { createNotification } = require('../utils/notifications');
 const { authenticateToken, requireAdmin, requirePermission, hasPermission } = require('../middleware/auth');
-const { sanitize, sanitizeText } = require('../lib/sanitize');
+const { sanitize } = require('../lib/sanitize');
 const { isContentDeleted, softDeleteByUser, softDeleteByModerator } = require('../lib/user-content-soft-delete');
 const {
     commentCountsOnPost,
     adjustPostCommentCount,
 } = require('../lib/post-counts');
 const IS_POSTGRES = getDbDriver() === 'postgres';
-const { findPublicUserByUsername } = require('../lib/user-lookup');
 const { isSeparated, mutedFilterSql } = require('../lib/user-mutes');
 const { blockIfMuted } = require('../middleware/mute-check');
 const {
@@ -42,34 +40,18 @@ const {
     decrementCommentReplyCount,
 } = require('../lib/vote-denorm');
 const { withTransaction } = require('../lib/db-transaction');
+const { requireNumericParams } = require('../lib/param-guards');
+const { moderateNewComment, moderateEditedComment } = require('../lib/comment-moderation');
+const { notifyCommentPublished, notifyCommentsApproved } = require('../lib/comment-notifications');
 const { isDuplicateKeyError } = require('../lib/db-dialect');
 const { logUserActivity, logStaffAction } = require('../utils/activityLogger');
-
-/**
- * Maximum number of @mentions honored in a single reply. Prevents a single
- * user action from fanning out into hundreds of notification rows.
- */
-const MAX_MENTIONS_PER_REPLY = 10;
-
-/**
- * Render a safe, size-bounded display name for inclusion in notification
- * message strings. Strips all HTML so a malicious display_name / username
- * cannot lead to stored XSS when rendered in a toast/inbox UI.
- */
-function safeNameForNotification(...values) {
-    for (const v of values) {
-        if (typeof v === 'string' && v.trim().length > 0) {
-            return sanitizeText(v.trim()).slice(0, 80) || 'Someone';
-        }
-    }
-    return 'Someone';
-}
 
 function toDbFlag(value) {
     return value ? 1 : 0;
 }
 
 const router = express.Router();
+requireNumericParams(router, ['id']);
 
 router.use(methodRateLimit(
     createIpLimiter('rte-comments-read', 70, 280),
@@ -245,16 +227,8 @@ router.post('/:id/replies', commentReplyLimiter, authenticateToken, blockIfMuted
             return res.status(403).json({ message: 'You cannot reply to this comment' });
         }
 
-        // New replies are approved by default; badword filter can hide them.
-        let isApproved = true;
-        let isHidden = false;
+        const { isApproved, isHidden } = await moderateNewComment(safeContent, req.user);
 
-        if (containsBadWords(safeContent)) {
-            isApproved = false;
-            isHidden = true;
-        }
-
-        // Replies are auto-approved unless they contain filtered words
         const [result] = await pool.execute(
             'INSERT INTO comments (post_id, user_id, parent_id, content, is_approved, is_hidden) VALUES (?, ?, ?, ?, ?, ?)',
             [parentComment.post_id, req.user.id, id, safeContent, toDbFlag(isApproved), toDbFlag(isHidden)]
@@ -266,44 +240,14 @@ router.post('/:id/replies', commentReplyLimiter, authenticateToken, blockIfMuted
             await adjustPostCommentCount(parentComment.post_id, 1);
         }
 
-        // Create notifications for mentioned users.
-        // Cap fan-out and de-duplicate usernames so one reply cannot generate
-        // an unbounded number of notification rows.
-        if (Array.isArray(mentions) && mentions.length > 0) {
-            const uniqueMentions = Array.from(new Set(
-                mentions
-                    .filter(u => typeof u === 'string' && u.trim().length > 0)
-                    .map(u => u.trim())
-            )).slice(0, MAX_MENTIONS_PER_REPLY);
-
-            const safeActorName = safeNameForNotification(
-                req.user.display_name, req.user.first_name, req.user.username
-            );
-
-            for (const username of uniqueMentions) {
-                try {
-                    const mentionedUser = await findPublicUserByUsername(pool, username);
-
-                    if (mentionedUser) {
-                        const mentionedUserId = mentionedUser.id;
-
-                        // Don't notify the commenter about their own mention
-                        if (mentionedUserId !== req.user.id) {
-                            await createNotification({
-                                userId: mentionedUserId,
-                                fromUserId: req.user.id,
-                                type: 'mention',
-                                title: 'You were mentioned',
-                                message: `${safeActorName} mentioned you in a reply`,
-                                data: { related_id: Number(parentComment.post_id) || null },
-                                actionUrl: `${process.env.BASE_URL || ''}/blogs/${parentComment.post_slug}`
-                            });
-                        }
-                    }
-                } catch (error) {
-                    console.error('Error creating mention notification:', error);
-                }
-            }
+        // Held or filtered replies notify nobody until a moderator approves them.
+        if (isApproved) {
+            await notifyCommentPublished({
+                author: req.user,
+                post: { id: parentComment.post_id, slug: parentComment.post_slug },
+                mentions,
+                isReply: true,
+            });
         }
 
         // Log reply creation activity
@@ -312,8 +256,10 @@ router.post('/:id/replies', commentReplyLimiter, authenticateToken, blockIfMuted
         bustPostCommentCache(parentComment.post_id, parentComment.post_slug);
 
         res.status(201).json({
-            message: 'Reply added successfully',
-            replyId: result.insertId
+            message: isApproved ? 'Reply added successfully' : 'Your reply is waiting for review',
+            replyId: result.insertId,
+            isApproved,
+            isHidden
         });
 
     } catch (error) {
@@ -333,7 +279,7 @@ router.post('/:id/replies', commentReplyLimiter, authenticateToken, blockIfMuted
  * @param {string} content - Updated comment content (max 1000 top-level / 500 reply)
  * @returns {Object} Success message
  */
-router.put('/:id', authenticateToken, commentEditLimiter, [
+router.put('/:id', authenticateToken, commentEditLimiter, blockIfMuted, [
     body('content').notEmpty().withMessage('Comment content is required')
 ], async (req, res) => {
     try {
@@ -371,11 +317,9 @@ router.put('/:id', authenticateToken, commentEditLimiter, [
             });
         }
 
-        // Edits must never un-hide / auto-approve moderator-hidden content.
+        // Edits never un-hide or approve; see moderateEditedComment.
         const triggeredFilter = containsBadWords(safeContent);
-        const wasHidden = !!(comments[0].is_hidden);
-        const isHidden = triggeredFilter || wasHidden;
-        const isApproved = isHidden ? false : true;
+        const { isApproved, isHidden } = await moderateEditedComment(safeContent, comments[0], req.user);
 
         const wasCounting = commentCountsOnPost(comments[0]);
         const willCount = commentCountsOnPost({
@@ -404,10 +348,11 @@ router.put('/:id', authenticateToken, commentEditLimiter, [
         res.json({
             message: triggeredFilter
                 ? 'Comment updated but hidden for moderation due to filtered words'
-                : (wasHidden
+                : (isHidden
                     ? 'Comment updated; it remains hidden pending moderator review'
-                    : 'Comment updated successfully'),
-            isHidden: isHidden
+                    : (isApproved ? 'Comment updated successfully' : 'Comment updated; it is waiting for review')),
+            isApproved,
+            isHidden
         });
 
     } catch (error) {
@@ -456,6 +401,9 @@ router.patch('/:id/approve', authenticateToken, requirePermission('comments.appr
 
         if (wasCounting !== willCount) {
             await adjustPostCommentCount(comments[0].post_id, willCount ? 1 : -1);
+        }
+        if (is_approved && !Number(comments[0].is_approved)) {
+            await notifyCommentsApproved([id]);
         }
 
         // Log staff action for comment approval

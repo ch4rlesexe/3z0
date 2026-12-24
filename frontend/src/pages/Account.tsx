@@ -7,6 +7,8 @@ import { toast } from 'sonner';
 import { field } from '../components/SignIn';
 import { ProfileSettings } from '../components/account/AccountProfile';
 import { PasswordField, passwordProblem } from '../components/account/PasswordField';
+import { Devices } from '../components/account/Devices';
+import { TwoFactorSetup } from '../components/account/TwoFactorSetup';
 import { BackupCodes, useEndSession } from '../components/account/shared';
 import {
   loadAccountProfile,
@@ -18,7 +20,6 @@ import {
 import {
   ApiError,
   changePassword,
-  confirmTwoFactor,
   deleteAccount,
   disableAccount,
   disableTwoFactor,
@@ -26,7 +27,6 @@ import {
   getTickets,
   redeemContributorCode,
   requestAccountCode,
-  startTwoFactor,
   twoFactorStatus,
   unignore,
   uploadUrl,
@@ -230,15 +230,14 @@ function SecurityForm({ profile, require2fa }: { profile: AccountProfile | null;
   const [pwError, setPwError] = useState('');
   const [enabled, setEnabled] = useState(false);
   const [backupRemaining, setBackupRemaining] = useState<number | null>(null);
-  const [qr, setQr] = useState('');
-  const [secret, setSecret] = useState('');
-  const [code, setCode] = useState('');
   const [offPassword, setOffPassword] = useState('');
   const [offCode, setOffCode] = useState('');
   const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
   /** True while freshly-enabled codes wait to be saved before re-login. */
   const [pendingReauth, setPendingReauth] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
+  /** Changed to reload the device list. */
+  const [devicesKey, setDevicesKey] = useState(0);
 
   const refreshStatus = () =>
     twoFactorStatus()
@@ -301,6 +300,7 @@ function SecurityForm({ profile, require2fa }: { profile: AccountProfile | null;
               setCurrent('');
               setNext('');
               setConfirmNext('');
+              setDevicesKey((n) => n + 1);
             })
             .catch((e) => err(e, 'Could not change the password.'));
         }}
@@ -339,52 +339,20 @@ function SecurityForm({ profile, require2fa }: { profile: AccountProfile | null;
           </p>
         )}
         {!enabled && (
-          <>
-            <button
-              type="button"
-              className="pressable h-10 rounded-md px-4 text-sm text-ink ring-1 ring-line"
-              onClick={() =>
-                startTwoFactor()
-                  .then((r) => {
-                    setQr(r.qrDataUrl);
-                    setSecret(r.secret);
-                  })
-                  .catch((e) => err(e, 'Could not start setup.'))
+          <TwoFactorSetup
+            email={profile?.email ?? 'your email address'}
+            onEnabled={(codes) => {
+              setEnabled(true);
+              setBackupRemaining(codes.length);
+              if (codes.length) {
+                // Show the one-time codes first; signing in again waits until they are saved.
+                setBackupCodes(codes);
+                setPendingReauth(true);
+              } else {
+                void endSession('/login?mfa=enabled');
               }
-            >
-              Set up authenticator
-            </button>
-            {qr && <img src={qr} alt="Authenticator QR code" className="h-40 w-40 rounded-xl bg-white p-2" />}
-            {secret && <p className="font-mono text-xs text-ink-3">{secret}</p>}
-            {qr && (
-              <form
-                className="flex gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  confirmTwoFactor(code)
-                    .then((r) => {
-                      toast.success(r.message || 'Two-factor authentication is on');
-                      setEnabled(true);
-                      setQr('');
-                      setSecret('');
-                      setCode('');
-                      if (r.backupCodes?.length) {
-                        // Show the one-time codes first; re-login happens
-                        // once they have been saved (the old flow).
-                        setBackupCodes(r.backupCodes);
-                        setPendingReauth(true);
-                      } else {
-                        void endSession('/login?mfa=enabled');
-                      }
-                    })
-                    .catch((e) => err(e, 'That code did not work.'));
-                }}
-              >
-                <input className={field} placeholder="6-digit code" value={code} onChange={(e) => setCode(e.target.value)} />
-                <button className="pressable h-11 rounded-md bg-ink px-4 text-bg" type="submit">Verify</button>
-              </form>
-            )}
-          </>
+            }}
+          />
         )}
         {enabled && !pendingReauth && (
           <>
@@ -440,6 +408,7 @@ function SecurityForm({ profile, require2fa }: { profile: AccountProfile | null;
           </div>
         )}
       </div>
+      <Devices key={devicesKey} />
     </div>
   );
 }

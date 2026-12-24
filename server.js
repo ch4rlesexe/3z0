@@ -31,13 +31,11 @@ const {
 } = require('./lib/route-rate-limits');
 const { skipPublicAnalyticsIngest } = require('./lib/analytics-ingest');
 const path = require('path');
-const { injectAssetVersion } = require('./lib/asset-version');
 const fs = require('fs');
 const crypto = require('crypto');
 const cookieParser = require('cookie-parser');
 const morgan = require('morgan');
 const { validatePasswordStrength } = require('./lib/password-strength');
-const { safeJsonForHtml } = require('./lib/safe-json-html');
 require('dotenv').config();
 
 process.on('unhandledRejection', (reason) => {
@@ -64,8 +62,14 @@ const {
     getTwoFactorSettings,
     getIpLockSettings,
     isMaintenanceMode,
-    refreshSiteSettingsBundle
+    getSiteIdentity,
+    refreshSiteSettingsBundle,
+    invalidateSiteSettingsCache,
 } = require('./lib/shared-site-settings-cache');
+const { readPublicSettings } = require('./lib/site-settings');
+const { userHasPermission } = require('./lib/permissions');
+const { optionalAuth } = require('./middleware/auth');
+const { ensureAuthSessionsSchema, isSessionActive } = require('./lib/auth-session');
 const { logSecurityEvent } = require('./lib/security-log');
 const { isRedisEnabled, getRedisClient } = require('./config/redis');
 const { isDuplicateKeyError, getDriver } = require('./lib/db-dialect');
@@ -80,21 +84,20 @@ const { ensureProfileStatsSchemaColumns } = require('./lib/ensure-profile-stats-
 const { ensureNotificationsSchemaColumns } = require('./lib/ensure-notifications-schema');
 const { ensureCorePermissions } = require('./lib/ensure-core-permissions');
 const { ensureMutesSchema } = require('./lib/ensure-mutes-schema');
+const { ensureEventTypeColumns } = require('./lib/ensure-event-type-columns');
 const { ensureContactSchemaColumns } = require('./lib/ensure-contact-schema');
 const { isContactRateLimitDisabled, skipIfContactRateLimitDisabled } = require('./lib/contact-rate-limit');
 const { initSessionStore, sessionMiddleware } = require('./lib/session-store');
 const { startAnalyticsFlushLoop } = require('./lib/analytics-queue');
-const { sanitize } = require('./lib/sanitize');
-const { preparePostContentForDisplay } = require('./lib/quill-content');
+const { contentToPlainText } = require('./lib/quill-content');
 const { resolveFeaturedImageUrl } = require('./lib/safe-url');
 const { closeDatabase } = require('./config/database');
 const { closeRedis } = require('./config/redis');
-const { applyPublicHtmlSeo, seoPlainSnippet, stripTrailingSlashes } = require('./lib/html-seo');
-const { rewritePublicHtmlLinks, publicHtmlRedirectMiddleware } = require('./lib/public-clean-urls');
+const { seoPlainSnippet, stripTrailingSlashes } = require('./lib/html-seo');
+const { publicHtmlRedirectMiddleware } = require('./lib/public-clean-urls');
 const { setPublicStaticCacheHeaders } = require('./lib/static-cache-headers');
 const { getListVersion, getOrLoad, ssrCacheKey, TTL_DETAIL } = require('./lib/post-public-cache');
-const { recordPostViewForRequest } = require('./lib/post-public-detail');
-const { readerShellReady, sendReaderShell } = require('./lib/reader-shell');
+const { sendReaderShell } = require('./lib/reader-shell');
 
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 const TRUST_PROXY_ENABLED = process.env.TRUST_PROXY === 'true';
@@ -323,10 +326,6 @@ app.use((req, res, next) => {
     return htmlPageLimiter(req, res, next);
 });
 
-// Configure EJS view engine
-app.set('view engine', 'ejs');
-app.set('views', path.join(__dirname, 'views'));
-
 if (process.env.NODE_ENV !== 'test') {
     const redactUrlForLog = (url) => String(url || '')
         .replace(/\/api\/auth\/reset-password\/[^/?#\s]+/gi, '/api/auth/reset-password/[redacted]')
@@ -373,21 +372,13 @@ if (!process.env.SESSION_SECRET) {
 }
 
 /**
- * Security Middleware - Helmet with per-request CSP nonces
+ * Security headers (Helmet), with a CSP nonce per request.
  *
- * Strategy:
- * - Every HTML response is served through sendHtml() (below) which rewrites
- *   <script> and <style> tags to include a per-request nonce attribute.
- * - script-src uses 'nonce-<value>' plus explicit https origins (CDNs,
- *   challenges.cloudflare.com for Turnstile). We intentionally omit
- *   'strict-dynamic': Turnstile propagates a page nonce into nested challenge
- *   frames as script-src 'nonce-…' 'unsafe-eval' only, which blocks their own
- *   about:srcdoc inline scripts unless we avoid that propagation (see signup /
- *   login: api.js is loaded without a nonce so it is allowed by host instead).
- * - 'unsafe-inline' is DROPPED from script-src / style-src — injected <script>
- *   tags without a valid nonce will not execute.
- * - script-src-attr is 'none' — pages use delegated data-action handlers
- *   (blog-post-actions.js, admin-actions.js, delegated-actions.js).
+ * - Scripts come from this origin only, plus Cloudflare Turnstile. Inline scripts need
+ *   the nonce and inline event handlers never run.
+ * - 'strict-dynamic' is left out on purpose: Turnstile would hand the nonce on to its own
+ *   frames, and their policy would then block the frames' own scripts.
+ * - The page shell loosens the style rules for itself (lib/reader-shell.js).
  */
 app.use((req, res, next) => {
     res.locals.cspNonce = crypto.randomBytes(16).toString('base64');
@@ -404,18 +395,16 @@ const TURNSTILE_HOST = 'https://challenges.cloudflare.com';
 
 const cspDirectives = {
     defaultSrc: ["'self'"],
-    styleSrc: ["'self'", nonceDirective, "https://cdnjs.cloudflare.com", "https://cdn.quilljs.com", "https://cdn.jsdelivr.net", "https://fonts.googleapis.com", ...(IS_PRODUCTION ? [] : ["'unsafe-inline'"])],
-    styleSrcElem: ["'self'", nonceDirective, "https://cdnjs.cloudflare.com", "https://cdn.quilljs.com", "https://cdn.jsdelivr.net", "https://fonts.googleapis.com", ...(IS_PRODUCTION ? [] : ["'unsafe-inline'"])],
-    // Block inline style="" attributes; use classes + CSSOM (data-color via image-fallback.js)
+    styleSrc: ["'self'", nonceDirective, ...(IS_PRODUCTION ? [] : ["'unsafe-inline'"])],
+    styleSrcElem: ["'self'", nonceDirective, ...(IS_PRODUCTION ? [] : ["'unsafe-inline'"])],
     styleSrcAttr: ["'none'"],
-    scriptSrc: ["'self'", nonceDirective, "https://cdn.quilljs.com", "https://cdn.jsdelivr.net", TURNSTILE_HOST],
-    scriptSrcElem: ["'self'", nonceDirective, "https://cdn.quilljs.com", "https://cdn.jsdelivr.net", TURNSTILE_HOST],
+    scriptSrc: ["'self'", nonceDirective, TURNSTILE_HOST],
+    scriptSrcElem: ["'self'", nonceDirective, TURNSTILE_HOST],
     workerSrc: ["'self'", 'blob:', TURNSTILE_HOST],
-    // Block inline on* handlers; use delegated data-action listeners instead
     scriptSrcAttr: ["'none'"],
-    fontSrc: ["'self'", "https://cdnjs.cloudflare.com", "https://fonts.gstatic.com"],
+    fontSrc: ["'self'"],
     imgSrc: ["'self'", "data:", "https:"],
-    connectSrc: ["'self'", TURNSTILE_HOST, "https://ipapi.co", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com", "https://cdn.quilljs.com"],
+    connectSrc: ["'self'", TURNSTILE_HOST],
     // Turnstile renders its challenge inside an iframe it injects. Without
     // allowing its host in frame-src/child-src the widget silently fails.
     frameSrc: ["'self'", TURNSTILE_HOST],
@@ -673,18 +662,11 @@ app.use((req, res, next) => {
     });
 });
 
-const { ensureCsrfToken } = require('./lib/csrf');
-const {
-    createSendHtml,
-    injectNonce,
-    injectCspNonceMeta,
-} = require('./lib/send-html');
-/** @type {(req: import('express').Request, res: import('express').Response, relPath: string, statusCode?: number) => void} */
-let sendHtml;
 const { mountCsrfProtection } = require('./lib/csrf-http');
 const {
     getSetupComplete,
     setSetupComplete,
+    probeSetupState,
     isSetupInProgress,
     setSetupInProgress,
     isFirstRunSetupAssetRequest,
@@ -823,7 +805,7 @@ mountCsrfProtection(app, { createIpLimiter });
  * First-Run Setup Wizard
  *
  * Runs before page routes and express.static. Until a user has the admin role, browsers
- * are redirected to /setup (so GET / cannot serve index.html first).
+ * are redirected to /setup.
  * State lives in lib/setup-state.js.
  */
 
@@ -880,37 +862,26 @@ async function ensureSetupAdminRoleAssigned(adminUserId) {
     }
 }
 
-async function checkSetupComplete() {
-    try {
-        const [rbacRows] = await pool.execute(
-            `SELECT COUNT(*) AS cnt FROM user_roles ur JOIN roles r ON ur.role_id = r.id WHERE r.name = 'admin'`
-        );
-        const rbacCnt = readAggregateCnt(rbacRows);
-        if (rbacCnt > 0) {
-            setSetupComplete(true);
-            console.log(`First-run check: rbac admin roles=${rbacCnt} → setup_complete=true`);
-            return;
-        }
-        // CAST works across tinyint/smallint/boolean-ish admin flags. PG has no “SIGNED”.
-        const legacySql = getDriver() === 'postgres'
-            ? `SELECT COUNT(*) AS cnt FROM users WHERE COALESCE(CAST(is_admin AS INTEGER), 0) != 0`
-            : `SELECT COUNT(*) AS cnt FROM users WHERE COALESCE(CAST(is_admin AS SIGNED INTEGER), 0) != 0`;
-        const [legacyRows] = await pool.execute(legacySql);
-        const legacyCnt = readAggregateCnt(legacyRows);
-        setSetupComplete(legacyCnt > 0);
-        console.log(
-            `First-run check: rbac=0 legacy is_admin=${legacyCnt} DB=${getDriver()} → setup_complete=${getSetupComplete()}`
-        );
-    } catch (e) {
-        console.error(
-            'First-run setup DB check FAILED (treating as “no admins” → setup wizard):',
-            e && e.message ? e.message : e
-        );
-        setSetupComplete(false);
+async function hasAdminAccount() {
+    const [rbacRows] = await pool.execute(
+        `SELECT COUNT(*) AS cnt FROM user_roles ur JOIN roles r ON ur.role_id = r.id WHERE r.name = 'admin'`
+    );
+    const rbacCnt = readAggregateCnt(rbacRows);
+    if (rbacCnt > 0) {
+        console.log(`First-run check: rbac admin roles=${rbacCnt} → setup_complete=true`);
+        return true;
     }
+    // CAST works across tinyint/smallint/boolean-ish admin flags. PG has no “SIGNED”.
+    const legacySql = getDriver() === 'postgres'
+        ? `SELECT COUNT(*) AS cnt FROM users WHERE COALESCE(CAST(is_admin AS INTEGER), 0) != 0`
+        : `SELECT COUNT(*) AS cnt FROM users WHERE COALESCE(CAST(is_admin AS SIGNED INTEGER), 0) != 0`;
+    const [legacyRows] = await pool.execute(legacySql);
+    const legacyCnt = readAggregateCnt(legacyRows);
+    console.log(`First-run check: rbac=0 legacy is_admin=${legacyCnt} DB=${getDriver()} → setup_complete=${legacyCnt > 0}`);
+    return legacyCnt > 0;
 }
 
-void checkSetupComplete();
+void probeSetupState(hasAdminAccount);
 
 /** Ensures idempotent schema patches before handling traffic (tests + production). */
 const startupSchemaPromise = (async () => {
@@ -928,6 +899,10 @@ const startupSchemaPromise = (async () => {
         await ensureProfileStatsSchemaColumns((sql) => pool.execute(sql));
         await ensureNotificationsSchemaColumns((sql) => pool.execute(sql));
         await ensureMutesSchema((sql) => pool.execute(sql));
+        await ensureEventTypeColumns((sql) => pool.execute(sql)).catch((err) => {
+            console.warn('Event type columns not updated:', err.message || err);
+        });
+        await ensureAuthSessionsSchema((sql) => pool.execute(sql));
         await ensureContactSchemaColumns((sql) => pool.execute(sql));
         await ensureCorePermissions(pool);
     } catch (error) {
@@ -947,15 +922,13 @@ if (process.env.NODE_ENV !== 'test') {
     }
 }
 
-/** Used by GET /setup and GET /setup.html so direct .html links respect setup state. */
 function respondSetupWizardPage(req, res) {
     const state = getSetupComplete();
     if (state === true) return res.redirect(302, '/');
     if (state === null) {
         return res.status(503).type('html').send(startingUpHtml('Checking setup status…'));
     }
-    if (sendReaderShell(req, res, 200, null, { noindex: true })) return;
-    sendHtml(req, res, 'setup.html');
+    sendReaderShell(req, res, 200, null, { noindex: true });
 }
 
 const setupStatusLimiter = createIpLimiter('edge-setup-status', 30, 120);
@@ -1090,6 +1063,7 @@ app.post('/api/setup', setupLimiter, express.json({ limit: '32kb' }), async (req
                 : "INSERT INTO site_settings (`key`, value) VALUES ('site_tagline', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)";
             await pool.execute(upsertSql, [siteTagline.trim()]);
         }
+        await invalidateSiteSettingsCache();
 
         let defaultPostContent = '';
         try {
@@ -1140,8 +1114,9 @@ app.use(createSetupGateMiddleware());
 /**
  * Route: Individual Blog Post Page
  * 
- * Serves the blog post via EJS for SEO-friendly server-side rendering.
- * Metadata is injected for OpenGraph and Twitter cards.
+ * The page shell with this article's title, description, canonical, Open Graph and
+ * Twitter tags and JSON-LD in its head, for link previews and search results. The app
+ * then loads the article from the API, which also records the view.
  */
 function coerceBlogTagsForSeo(raw) {
     if (raw == null) return [];
@@ -1174,175 +1149,70 @@ app.get('/blogs/:slug', ssrBlogLimiter, async (req, res) => {
         const { slug } = req.params;
         const listVer = await getListVersion();
         const cacheKey = ssrCacheKey(slug, listVer);
-        const { value: post, hit } = await getOrLoad(cacheKey, TTL_DETAIL, async () => {
+        const { value: post } = await getOrLoad(cacheKey, TTL_DETAIL, async () => {
             const [rows] = await pool.execute(`
-            SELECT p.*, u.username as author_username, u.display_name as author_display_name, u.profile_picture as author_avatar
+            SELECT p.*, u.username as author_username, u.display_name as author_display_name
             FROM posts p
             JOIN users u ON p.author_id = u.id
-            WHERE p.slug = ? AND p.status = 'published'
+            WHERE p.slug = ? AND (p.status = 'published' OR (p.status = 'scheduled' AND p.published_at <= NOW()))
         `, [slug]);
-            return rows[0] || null;
+            if (!rows[0]) return null;
+            const { content, ...row } = rows[0];
+            return { ...row, description: seoPlainSnippet(row.excerpt || contentToPlainText(content), 158) };
         });
 
-        if (!post) {
-            // If it's a number, it might be an old ID - but user specifically asked NOT to support/redirect them
-            // so we just 404.
-            return sendHtml(req, res, 'blog-post.html', 404);
-        }
-
-        // The reader shell loads the post from the API, which records the view.
-        // Its head still gets this article's title, description, canonical,
-        // Open Graph / Twitter tags and JSON-LD, so link previews and search
-        // results match the old server-rendered page.
-        if (readerShellReady()) {
-            const shellBase = getPublicBaseUrl(req);
-            const shellOrigin = stripTrailingSlashes(shellBase);
-            const shellCanonical = `${shellOrigin}/blogs/${slug}`;
-            const shellDescription = seoPlainSnippet(
-                typeof post.excerpt === 'string' && post.excerpt.trim() ? post.excerpt : post.content,
-                158
-            );
-            const shellImage = resolveFeaturedImageUrl(shellBase, post.featured_image);
-            const shellAuthor = post.author_display_name || post.author_username || 'Contributor';
-            const shellPublished = new Date(post.published_at || post.created_at || Date.now()).toISOString();
-            const shellModified = post.updated_at ? new Date(post.updated_at).toISOString() : shellPublished;
-            const shellAuthorPerson = { '@type': 'Person', name: shellAuthor };
-            if (post.author_username) {
-                shellAuthorPerson.url = `${shellOrigin}/user/${encodeURIComponent(post.author_username)}`;
-            }
-            return sendReaderShell(req, res, 200, {
-                title: `${post.title || 'Blog post'} · 3Z0`,
-                shareTitle: post.title || 'Blog post',
-                description: shellDescription,
-                canonicalUrl: shellCanonical,
-                image: shellImage,
-                type: 'article',
-                author: shellAuthor,
-                keywords: coerceBlogTagsForSeo(post.tags),
-                publishedTime: shellPublished,
-                modifiedTime: shellModified,
-                section: post.category || undefined,
-                jsonLd: {
-                    '@context': 'https://schema.org',
-                    '@type': 'BlogPosting',
-                    headline: post.title || 'Blog post',
-                    description: shellDescription || undefined,
-                    url: shellCanonical,
-                    datePublished: shellPublished,
-                    dateModified: shellModified,
-                    image: shellImage ? [shellImage] : undefined,
-                    author: shellAuthorPerson,
-                    publisher: {
-                        '@type': 'Organization',
-                        name: '3Z0',
-                        logo: { '@type': 'ImageObject', url: `${shellOrigin}/assets/3z0.png` },
-                    },
-                    mainEntityOfPage: { '@type': 'WebPage', '@id': shellCanonical },
-                },
-            });
-        }
-
-        const livePost = { ...post };
-        await recordPostViewForRequest(livePost, req);
+        // Old numeric ids are not redirected on purpose.
+        if (!post) return sendReaderShell(req, res, 404);
 
         const baseUrl = getPublicBaseUrl(req);
-        const displayFeaturedImage = resolveFeaturedImageUrl(baseUrl, livePost.featured_image, null);
-        const safePost = {
-            ...livePost,
-            content: preparePostContentForDisplay(livePost.content),
-            excerpt: typeof livePost.excerpt === 'string' ? sanitize(livePost.excerpt) : '',
-            // Empty when missing — do not force the site logo into the article hero.
-            featured_image: displayFeaturedImage,
-        };
-        const metaDescription = seoPlainSnippet(safePost.excerpt || safePost.content, 158);
-        const keywordTags = coerceBlogTagsForSeo(post.tags);
-        const canonicalUrl = `${stripTrailingSlashes(baseUrl)}/blogs/${slug}`;
-        const ogImageAbsolute = resolveFeaturedImageUrl(baseUrl, post.featured_image);
-
-        const originStripped = stripTrailingSlashes(baseUrl);
-        const publishedIso =
-            post.published_at || post.created_at
-                ? new Date(post.published_at || post.created_at).toISOString()
-                : new Date(post.created_at).toISOString();
-        const modifiedIso = post.updated_at ? new Date(post.updated_at).toISOString() : publishedIso;
-
-        const authorPerson = {
-            '@type': 'Person',
-            name: post.author_display_name || post.author_username || 'Contributor',
-        };
-        if (post.author_username) {
-            authorPerson.url = `${originStripped}/user/${encodeURIComponent(post.author_username)}`;
-        }
-
-        const structuredArticle = {
-            '@context': 'https://schema.org',
-            '@type': 'BlogPosting',
-            headline: post.title || 'Blog post',
-            description: metaDescription || undefined,
-            url: canonicalUrl,
-            datePublished: publishedIso,
-            dateModified: modifiedIso,
-            image: ogImageAbsolute ? [ogImageAbsolute] : undefined,
-            author: authorPerson,
-            publisher: {
-                '@type': 'Organization',
-                name: '3Z0',
-                logo: {
-                    '@type': 'ImageObject',
-                    url: `${originStripped}/assets/3z0.png`,
+        const origin = stripTrailingSlashes(baseUrl);
+        const canonicalUrl = `${origin}/blogs/${slug}`;
+        const image = resolveFeaturedImageUrl(baseUrl, post.featured_image);
+        const author = post.author_display_name || post.author_username || 'Contributor';
+        const publishedTime = new Date(post.published_at || post.created_at || Date.now()).toISOString();
+        const modifiedTime = post.updated_at ? new Date(post.updated_at).toISOString() : publishedTime;
+        const title = post.title || 'Blog post';
+        const siteName = getSiteIdentity().site_name;
+        return sendReaderShell(req, res, 200, {
+            title: `${title} · ${siteName}`,
+            shareTitle: title,
+            description: post.description,
+            canonicalUrl,
+            image,
+            type: 'article',
+            author,
+            keywords: coerceBlogTagsForSeo(post.tags),
+            publishedTime,
+            modifiedTime,
+            section: post.category || undefined,
+            jsonLd: {
+                '@context': 'https://schema.org',
+                '@type': 'BlogPosting',
+                headline: title,
+                description: post.description || undefined,
+                url: canonicalUrl,
+                datePublished: publishedTime,
+                dateModified: modifiedTime,
+                image: image ? [image] : undefined,
+                author: {
+                    '@type': 'Person',
+                    name: author,
+                    url: post.author_username ? `${origin}/user/${encodeURIComponent(post.author_username)}` : undefined,
                 },
+                publisher: {
+                    '@type': 'Organization',
+                    name: siteName,
+                    logo: { '@type': 'ImageObject', url: `${origin}/assets/3z0.png` },
+                },
+                mainEntityOfPage: { '@type': 'WebPage', '@id': canonicalUrl },
             },
-            mainEntityOfPage: { '@type': 'WebPage', '@id': canonicalUrl },
-        };
-
-        res.render(
-            'blog-post',
-            {
-                post: safePost,
-                baseUrl,
-                metaDescription,
-                keywordTags,
-                canonicalUrl,
-                ogImageAbsolute,
-                structuredArticle,
-                safeJsonLd: safeJsonForHtml(structuredArticle),
-                publishedIso,
-                modifiedIso,
-            },
-            (err, html) => {
-                if (err) {
-                    console.error('SSR Blog Post Render Error:', err);
-                    return sendHtml(req, res, 'blog-post.html');
-                }
-                const nonce = res.locals.cspNonce || crypto.randomBytes(16).toString('base64');
-                let body = injectCspNonceMeta(injectNonce(html, nonce), nonce);
-                body = applyPublicHtmlSeo(body, baseUrl);
-                res.set('Content-Type', 'text/html; charset=utf-8');
-                res.set('Cache-Control', 'public, max-age=120, stale-while-revalidate=3600');
-                res.set('X-Cache', hit ? 'HIT' : 'MISS');
-                res.send(body);
-            }
-        );
+        });
     } catch (error) {
-        console.error('SSR Blog Post Error:', error);
-        sendHtml(req, res, 'blog-post.html');
+        console.error('Blog post page error:', error);
+        // The app asks the API itself and shows what went wrong; crawlers come back later.
+        sendReaderShell(req, res, 503);
     }
 });
-
-/**
- * Route: Notifications Page
- * 
- * Serves the notifications HTML page for user notification management.
- * 
- * @route GET /notifications
- * @route GET /notifications.html
- */
-app.get('/notifications', htmlPageLimiter, (req, res) => {
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, 'notifications.html');
-});
-
-// /test-notifications endpoint removed for production hardening
 
 /**
  * Legacy health URL — same contract as older monitors (DB ping only).
@@ -1383,36 +1253,51 @@ try {
  */
 const SETTINGS_CACHE_MS = 60000;
 
-function sendMaintenancePage(res) {
+function sendMaintenancePage(req, res) {
+    if (req.path.startsWith('/api/')) {
+        return res.status(503).set('Retry-After', '60').json({
+            message: 'The site is down for maintenance. Please check back shortly.',
+            maintenance: true,
+        });
+    }
     const nonce = res.locals.cspNonce || crypto.randomBytes(16).toString('base64');
     return res.status(503).set('Retry-After', '60').type('html').send(
         `<!DOCTYPE html><html><head><title>Maintenance</title>` +
         `<style nonce="${nonce}">body{background:#0a0a0f;color:#f1f5f9;font-family:system-ui;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center;}` +
-        `.box{max-width:420px;padding:2rem;}.icon{font-size:3rem;margin-bottom:1rem;}h1{margin:0 0 0.5rem;}p{color:#94a3b8;}</style></head>` +
-        `<body><div class="box"><div class="icon">&#128295;</div><h1>Under Maintenance</h1><p>We're making some improvements. Please check back shortly.</p></div></body></html>`
+        `.box{max-width:420px;padding:2rem;}.icon{font-size:3rem;margin-bottom:1rem;}h1{margin:0 0 0.5rem;}p{color:#94a3b8;}a{color:#94a3b8;font-size:0.875rem;}</style></head>` +
+        `<body><div class="box"><div class="icon">&#128295;</div><h1>Under Maintenance</h1><p>We're making some improvements. Please check back shortly.</p><a href="/login">Staff sign-in</a></div></body></html>`
     );
 }
 
+/** What a signed-out admin needs to sign in and turn maintenance mode off again. */
+const MAINTENANCE_SIGN_IN_PATHS = new Set([
+    '/login', '/forgot-password', '/reset-password', '/api/csrf', '/api/config/public',
+]);
+
 function checkMaintenanceMode(req, res, next) {
-    // Always allow: admin paths, auth API (so admin can log in), static assets, setup
+    // Always allow: admin paths, signing in, static assets, setup
     if (isAdminUiPath(req.path) || isLegacyAdminPath(req.path)) return next();
-    if (req.path.startsWith('/api/auth')) return next();
+    if (MAINTENANCE_SIGN_IN_PATHS.has(req.path)) return next();
+    if (req.path.startsWith('/api/auth/') || req.path.startsWith('/api/2fa/')) return next();
     if (req.path.startsWith('/api/health')) return next();
     if (req.path === '/health' || req.path === '/ready') return next();
     if (req.path === '/robots.txt' || req.path === '/sitemap.xml') return next();
     if (req.path.startsWith('/api/settings')) return next();
-    if (req.path === '/setup' || req.path === '/setup.html' || req.path === '/api/setup' || req.path === '/api/setup/status') return next();
+    if (req.path === '/setup' || req.path === '/api/setup' || req.path === '/api/setup/status') return next();
     // Let static assets through so maintenance page can still load CSS/JS/images
     if (/\.(css|js|png|jpg|jpeg|gif|svg|ico|woff2?|ttf|eot|map)$/.test(req.path)) return next();
-    if (req.path.startsWith('/assets/') || req.path.startsWith('/styling/') || req.path.startsWith('/js/')) return next();
 
     const now = Date.now();
     const ipLock = getIpLockSettings();
     if (!ipLock.at || now - ipLock.at > SETTINGS_CACHE_MS) {
         void refreshSiteSettingsBundle();
     }
-    if (isMaintenanceMode()) return sendMaintenancePage(res);
-    return next();
+    if (!isMaintenanceMode()) return next();
+    // Staff keep the whole site: the panel and its editors use the public APIs too.
+    return optionalAuth(req, res, async () => {
+        const staff = req.user && await userHasPermission(req.user.id, 'admin.access').catch(() => false);
+        return staff ? next() : sendMaintenancePage(req, res);
+    });
 }
 app.use(checkMaintenanceMode);
 
@@ -1433,7 +1318,7 @@ app.use('/uploads', uploadServeLimiter, express.static(uploadsDir, {
 }));
 
 // Browsers always request /favicon.ico — serve PNG bytes (some proxies mishandle 302).
-const FAVICON_SOURCE = path.join(PUBLIC_DIR, 'assets', '3z0.png');
+const FAVICON_SOURCE = path.join(PUBLIC_DIR, 'assets', 'nobg.png');
 const faviconLimiter = createIpLimiter('favicon', 120, 500);
 app.get('/favicon.ico', faviconLimiter, (req, res) => {
     res.type('png');
@@ -1474,14 +1359,9 @@ app.get('/robots.txt', htmlPageLimiter, (req, res) => {
 });
 
 /**
- * Serve everything under /public as static, EXCEPT top-level .html pages
- * and the /admin tree (both must go through explicit routes so the nonce
- * injector runs). /admin client assets (.js/.css/etc.) still get served
- * statically via a dedicated mount below.
- *
- * Using public/ as the static root is an allowlist: only files that live
- * inside /public are reachable, so accidental exposure of .env, source,
- * or config is impossible from this middleware.
+ * Files under /public: the built app (app-shell/) and the site's images. Pages are never
+ * served from here; they go through the page shell. Only this folder is reachable, so
+ * .env, source and config cannot leak.
  */
 const publicStatic = express.static(PUBLIC_DIR, {
     maxAge: '1h',
@@ -1493,26 +1373,10 @@ const publicStatic = express.static(PUBLIC_DIR, {
 });
 
 app.use((req, res, next) => {
-    // HTML requests flow through sendHtml() so the CSP nonce is injected.
-    // Legacy /foo.html URLs are redirected by publicHtmlRedirectMiddleware.
-    // /admin is handled separately by admin-specific routes below.
-    if (/\.html?$/i.test(req.path)) {
-        if (isAdminUiPath(req.path) || isLegacyAdminPath(req.path)) return next();
-        // Strip leading slash so sendHtml() resolves under /public and its
-        // path-traversal guard applies. Only GET/HEAD receive HTML bodies.
-        if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-        const relHtml = req.path.replace(/^\//, '');
-        if (/^setup\.html$/i.test(relHtml)) return respondSetupWizardPage(req, res);
-        return sendHtml(req, res, relHtml);
-    }
-    if (isAdminUiPath(req.path) || isLegacyAdminPath(req.path)) return next();
+    if (/\.html?$/i.test(req.path) || isAdminUiPath(req.path) || isLegacyAdminPath(req.path)) return next();
     publicStatic(req, res, next);
 });
 
-/**
- * Admin auth + /admin static MUST be registered before express.static(__dirname),
- * otherwise files under ./admin are served publicly from the project root.
- */
 /**
  * Sanitize redirect URL to prevent open redirect attacks.
  */
@@ -1547,16 +1411,6 @@ function getPublicBaseUrl(req) {
     return `${req.protocol}://${req.get('host')}`;
 }
 
-({ sendHtml } = createSendHtml({
-    publicDir: PUBLIC_DIR,
-    adminBasePath: ADMIN_BASE_PATH,
-    ensureCsrfToken,
-    getPublicBaseUrl,
-    applyPublicHtmlSeo,
-    injectAssetVersion,
-    rewritePublicHtmlLinks,
-}));
-
 const ADMIN_JWT_VERIFY_OPTIONS = { algorithms: ['HS256'] };
 
 const requireAdminAuth = async (req, res, next) => {
@@ -1590,13 +1444,13 @@ const requireAdminAuth = async (req, res, next) => {
         let users;
         try {
             [users] = await pool.execute(
-                'SELECT id, token_version, is_banned, is_deactivated, is_archived, account_status, totp_enabled, is_admin FROM users WHERE id = ?',
+                'SELECT id, token_version, is_banned, is_deactivated, is_archived, account_status, ban_expires_at, deactivation_expires_at, totp_enabled, is_admin FROM users WHERE id = ?',
                 [decoded.userId]
             );
         } catch (_) {
             try {
                 [users] = await pool.execute(
-                    'SELECT id, token_version, is_banned, is_deactivated, is_archived, account_status, is_admin FROM users WHERE id = ?',
+                    'SELECT id, token_version, is_banned, is_deactivated, is_archived, account_status, ban_expires_at, deactivation_expires_at, is_admin FROM users WHERE id = ?',
                     [decoded.userId]
                 );
             } catch (_) {
@@ -1622,7 +1476,7 @@ const requireAdminAuth = async (req, res, next) => {
 
         const user = users[0];
 
-        if (!isAdminTokenVersionValid(user, decoded) || isAccountInactive(user)) {
+        if (!isAdminTokenVersionValid(user, decoded) || isAccountInactive(user) || !(await isSessionActive(decoded, req))) {
             const api = respondApi(401, { message: 'Invalid token' });
             if (api) return api;
             return res.redirect(safeRedirectUrl(req.originalUrl));
@@ -1683,8 +1537,7 @@ app.use((req, res, next) => {
 
 // Legacy /admin redirect removed as requested. 
 // Admin panel is now exclusively served at ADMIN_BASE_PATH.
-// When the operator has configured a custom admin path, block the legacy /admin
-// path entirely so the public static middleware cannot serve admin HTML without auth.
+// With a custom admin path, /admin itself does not exist.
 if (ADMIN_BASE_PATH !== '/admin') {
     app.use('/admin', (req, res) => res.status(404).end());
 }
@@ -1692,37 +1545,14 @@ if (ADMIN_BASE_PATH !== '/admin') {
 app.use(ADMIN_BASE_PATH, requireAdminAuth);
 app.use(`${ADMIN_BASE_PATH}/*`, requireAdminAuth);
 
-/**
- * Admin HTML pages are served with CSP-nonce injection. Any request for an
- * .html file under /admin goes through sendHtml(); anything else (JS, CSS)
- * falls through to express.static(public/admin) below.
- */
+/** The staff panel: every address under it is the same app. Its old *.html addresses still work. */
 const adminHtmlLimiter = createIpLimiter('admin-html', 120, 450);
 
-// The React panel (frontend) when it is built; the legacy HTML pages otherwise.
-const ADMIN_SHELL_OPTS = { adminBase: ADMIN_BASE_PATH };
-
-app.get(ADMIN_BASE_PATH, adminHtmlLimiter, (req, res) => {
-    if (sendReaderShell(req, res, 200, null, ADMIN_SHELL_OPTS)) return;
-    sendHtml(req, res, 'admin/dashboard.html');
-});
-
 const escapedAdminBase = ADMIN_BASE_PATH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const adminHtmlRegex = new RegExp(`^${escapedAdminBase}\\/[A-Za-z0-9_\\-\\/]+\\.html$`);
-app.get(adminHtmlRegex, adminHtmlLimiter, (req, res) => {
-    // sidebar.html is a fragment the legacy pages fetch, not a page.
-    if (!/\/sidebar\.html$/i.test(req.path) && sendReaderShell(req, res, 200, null, ADMIN_SHELL_OPTS)) return;
-    // remap custom admin base path to /public/admin/*.html
-    const rel = req.path.replace(new RegExp(`^${escapedAdminBase}\\/`), 'admin/');
-    sendHtml(req, res, rel);
-});
-
-// Clean panel URLs (…/posts, …/posts/edit/12) exist only in the React panel.
-const adminCleanRegex = new RegExp(`^${escapedAdminBase}(?:\\/[A-Za-z0-9_-]+)+\\/?$`);
-app.get(adminCleanRegex, adminHtmlLimiter, (req, res, next) => {
+const adminPageRegex = new RegExp(`^${escapedAdminBase}(?:\\/[A-Za-z0-9_-]+)*(?:\\.html|\\/)?$`);
+app.get(adminPageRegex, adminHtmlLimiter, (req, res, next) => {
     if (req.path.startsWith(`${ADMIN_BASE_PATH}/api/`)) return next();
-    if (sendReaderShell(req, res, 200, null, ADMIN_SHELL_OPTS)) return;
-    next();
+    sendReaderShell(req, res, 200, null, { adminBase: ADMIN_BASE_PATH });
 });
 
 // Lets the reader menu link staff to the panel. Same gate as the panel itself.
@@ -1730,13 +1560,6 @@ app.get('/api/admin-ui/base-path', adminHtmlLimiter, requireAdminAuth, (req, res
     res.set('Cache-Control', 'private, no-store');
     res.json({ basePath: ADMIN_BASE_PATH.replace(/\/+$/, '') || '/admin' });
 });
-
-app.use(ADMIN_BASE_PATH, adminHtmlLimiter, express.static(path.join(PUBLIC_DIR, 'admin'), {
-    index: false,
-    setHeaders: (res, filePath) => {
-        setPublicStaticCacheHeaders(res, filePath);
-    }
-}));
 
 app.use(`${ADMIN_BASE_PATH}/api`, adminHtmlLimiter, requireAdminAuth);
 
@@ -1836,30 +1659,13 @@ app.get('/api/config/public', edgePublicConfigLimiter, (req, res) => {
 });
 
 // Public site settings (site name, tagline for SEO, contact status, theme) - no auth
-// Prefer parameterized queries over MySQL-only backtick-quoted identifiers
-app.get('/api/settings/public', edgePublicConfigLimiter, (req, res) => {
-    const { DEFAULT_THEME_ID, normalizeThemeId } = require('./lib/site-themes');
-    pool.execute(
-        'SELECT key, value FROM site_settings WHERE key IN (?, ?, ?, ?)',
-        ['site_name', 'site_tagline', 'contact_requests_open', 'site_theme']
-    )
-        .then(([rows]) => {
-            const o = {
-                site_name: '3Z0',
-                site_tagline: 'Modern Blog & Insights | Technology, Design & Innovation',
-                contact_requests_open: '1',
-                site_theme: DEFAULT_THEME_ID
-            };
-            (rows || []).forEach(r => { o[r.key] = r.value != null ? r.value : o[r.key]; });
-            o.site_theme = normalizeThemeId(o.site_theme);
-            res.json(o);
-        })
-        .catch(() => res.json({
-            site_name: '3Z0',
-            site_tagline: 'Modern Blog & Insights | Technology, Design & Innovation',
-            contact_requests_open: '1',
-            site_theme: DEFAULT_THEME_ID
-        }));
+app.get('/api/settings/public', edgePublicConfigLimiter, async (req, res) => {
+    try {
+        res.json(await readPublicSettings());
+    } catch (err) {
+        console.error('Public settings error:', err && err.message ? err.message : err);
+        res.json(getSiteIdentity());
+    }
 });
 
 /**
@@ -1895,7 +1701,7 @@ app.get(['/feed', '/rss'], feedLimiter, (req, res) => {
             const items = (rows || []).map(p => {
                 const link = `${baseUrl}/blogs/${p.slug}`;
                 const pubDate = (p.published_at || p.created_at) ? new Date(p.published_at || p.created_at).toUTCString() : '';
-                const description = (p.excerpt || (p.content || '').replace(/<[^>]+>/g, '').substring(0, 300)) || '';
+                const description = p.excerpt || seoPlainSnippet(contentToPlainText(p.content), 300);
                 const imageUrl = toAbsoluteImageUrl(p.featured_image);
                 const title = escXml(p.title || 'Untitled');
                 const descEsc = escXml(description);
@@ -1903,7 +1709,8 @@ app.get(['/feed', '/rss'], feedLimiter, (req, res) => {
                 const enclosure = imageUrl ? `<enclosure url="${escXml(imageUrl)}" length="0" type="image/jpeg" />` : '';
                 return `<item><title>${title}</title><link>${linkEsc}</link><description>${descEsc}</description><pubDate>${pubDate}</pubDate><guid isPermaLink="true">${linkEsc}</guid>${enclosure}</item>`;
             }).join('');
-            const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>3Z0 Blog</title><link>${escXml(baseUrl)}</link><description>3Z0 Blog - Technology, Design &amp; Innovation</description><language>en</language><lastBuildDate>${new Date().toUTCString()}</lastBuildDate><atom:link href="${escXml(`${baseUrl}/feed`)}" rel="self" type="application/rss+xml"/>${items}</channel></rss>`;
+            const site = getSiteIdentity();
+            const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>${escXml(`${site.site_name} Blog`)}</title><link>${escXml(baseUrl)}</link><description>${escXml(site.site_tagline)}</description><language>en</language><lastBuildDate>${new Date().toUTCString()}</lastBuildDate><atom:link href="${escXml(`${baseUrl}/feed`)}" rel="self" type="application/rss+xml"/>${items}</channel></rss>`;
             res.type('application/rss+xml').send(xml);
         })
         .catch((err) => {
@@ -2005,41 +1812,15 @@ app.get('/sitemap.xml', htmlPageLimiter, (req, res) => {
         });
 });
 
-/**
- * Public Page Routes
- * 
- * Routes for serving main application HTML pages.
- * These are public-facing pages accessible without authentication.
- */
-app.get('/', (req, res) => {
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, 'index.html');
-});
+/** Public pages. The app reads the address and shows the right one. */
+app.get([
+    '/', '/blog', '/search', '/about', '/contact', '/contact/thread/:token',
+    '/terms', '/privacy', '/security', '/guidelines', '/dmca', '/cookies',
+    '/login', '/signup', '/forgot-password', '/reset-password', '/verify-email',
+    '/account', '/notifications', '/contributor',
+], (req, res) => sendReaderShell(req, res));
 
-app.get('/login', (req, res) => {
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, 'login.html');
-});
-
-app.get('/signup', (req, res) => {
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, 'signup.html');
-});
-
-app.get('/forgot-password', (req, res) => {
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, 'forgot-password.html');
-});
-
-app.get('/reset-password', (req, res) => {
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, 'reset-password.html');
-});
-
-app.get('/verify-email', (req, res) => {
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, 'verify-email.html');
-});
+app.get(['/contributor/new', '/contributor/edit/:id'], (req, res) => sendReaderShell(req, res, 200, null, { noindex: true }));
 
 app.get('/auth/reset-password/:token', tokenBridgeLimiter, (req, res) => {
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -2055,13 +1836,7 @@ app.get('/auth/reset-password/:token', tokenBridgeLimiter, (req, res) => {
 
 app.get('/reactivate', (req, res) => {
     res.setHeader('Referrer-Policy', 'no-referrer');
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, 'reactivate.html');
-});
-
-app.get('/blog', (req, res) => {
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, 'blog.html');
+    sendReaderShell(req, res);
 });
 
 app.get('/articles', (req, res) => {
@@ -2075,31 +1850,6 @@ app.get('/p/:slug', (req, res) => {
 
 app.get('/u/:username', (req, res) => {
     res.redirect(301, `/user/${encodeURIComponent(String(req.params.username || '').toLowerCase())}`);
-});
-
-app.get('/search', (req, res) => {
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, 'search.html');
-});
-
-app.get('/about', (req, res) => {
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, 'about.html');
-});
-
-app.get('/contact', (req, res) => {
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, 'contact.html');
-});
-
-app.get('/contact/thread/:token', (req, res) => {
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, 'contact-thread.html');
-});
-
-app.get('/account', (req, res) => {
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, 'account.html');
 });
 
 // Redirect /profile/:userId to public profile /user/:username (for admin "view profile" links)
@@ -2116,45 +1866,17 @@ app.get('/profile/:userId', profileRedirectLimiter, (req, res, next) => {
         .catch(() => next());
 });
 
-const PUBLIC_DOCUMENTS = {
-    terms: 'terms.html',
-    privacy: 'privacy.html',
-    security: 'security.html',
-    guidelines: 'guidelines.html',
-    dmca: 'dmca.html',
-    cookies: 'cookies.html',
-};
+/** Legal and policy texts: content/documents/<name>.html, a <title> and a <main>. */
+const DOCUMENTS_DIR = path.join(__dirname, 'content', 'documents');
+const PUBLIC_DOCUMENTS = new Set(['terms', 'privacy', 'security', 'guidelines', 'dmca', 'cookies']);
 
 app.get('/api/public-documents/:name', (req, res) => {
-    const file = PUBLIC_DOCUMENTS[req.params.name];
-    if (!file) return res.status(404).json({ message: 'Not found' });
-    const html = fs.readFileSync(path.join(PUBLIC_DIR, file), 'utf8');
+    const { name } = req.params;
+    if (!PUBLIC_DOCUMENTS.has(name)) return res.status(404).json({ message: 'Not found' });
+    const html = fs.readFileSync(path.join(DOCUMENTS_DIR, `${name}.html`), 'utf8');
     const main = html.match(/<main[^>]*>([\s\S]*?)<\/main>/i);
-    const titleMatch = html.match(/<title>([^<]*)<\/title>/i);
-    res.json({ title: titleMatch ? titleMatch[1] : file, html: main ? main[1] : '' });
-});
-
-function sendPublicDocument(req, res, file) {
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, file);
-}
-
-app.get('/terms', (req, res) => sendPublicDocument(req, res, 'terms.html'));
-app.get('/privacy', (req, res) => sendPublicDocument(req, res, 'privacy.html'));
-app.get('/security', (req, res) => sendPublicDocument(req, res, 'security.html'));
-app.get('/guidelines', (req, res) => sendPublicDocument(req, res, 'guidelines.html'));
-app.get('/dmca', (req, res) => sendPublicDocument(req, res, 'dmca.html'));
-app.get('/cookies', (req, res) => sendPublicDocument(req, res, 'cookies.html'));
-
-app.get('/contributor', (req, res) => {
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, 'contributor.html');
-});
-
-// The editor's own addresses (new post, edit post) only exist in the React app.
-app.get(['/contributor/new', '/contributor/edit/:id'], htmlPageLimiter, (req, res) => {
-    if (sendReaderShell(req, res, 200, null, { noindex: true })) return;
-    res.redirect(302, '/contributor');
+    const title = html.match(/<title>([^<]*)<\/title>/i);
+    res.json({ title: title ? title[1] : name, html: main ? main[1] : '' });
 });
 
 /**
@@ -2171,8 +1893,7 @@ app.get('/user/:username', (req, res) => {
     if (raw && raw !== canonical) {
         return res.redirect(301, `/user/${encodeURIComponent(canonical)}`);
     }
-    if (sendReaderShell(req, res)) return;
-    sendHtml(req, res, 'user.html');
+    sendReaderShell(req, res);
 });
 
 /**
@@ -2209,10 +1930,7 @@ app.use((err, req, res, next) => {
  * For API requests, returns JSON. Must be defined last.
  */
 app.use((req, res) => {
-    if (req.accepts('html')) {
-        if (sendReaderShell(req, res, 404)) return;
-        return sendHtml(req, res, '404.html', 404);
-    }
+    if (req.accepts('html')) return sendReaderShell(req, res, 404);
     res.status(404).json({ message: 'Route not found' });
 });
 

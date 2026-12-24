@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ArrowLeft, Eye, Link2, MessageCircle, Sparkles } from 'lucide-react';
 import NumberFlow from '@number-flow/react';
 import clsx from 'clsx';
+import { SITE_NAME } from '../lib/site';
 import type { Post } from '../lib/types';
 import { getPost, sanitize } from '../lib/api';
 import { useStore } from '../lib/store';
@@ -145,22 +146,42 @@ export function PostPage({ slug, posts }: { slug: string; posts: Post[] | null }
   const fromList = posts?.find((p) => p.slug === slug) ?? null;
   const [post, setPost] = useState<Post | null>(fromList);
   const [missing, setMissing] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
     setMissing(false);
-    getPost(slug).then((r) => {
-      if (!alive) return;
-      if (r.data) setPost(r.data);
-      else if (!fromList) setMissing(true);
-    });
+    setFailed(false);
+    getPost(slug)
+      .then((r) => {
+        if (!alive) return;
+        if (r.data) setPost(r.data);
+        else setMissing(true); // also when the list still had it: it was just unpublished
+      })
+      .catch(() => alive && setFailed(true));
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug]);
+  }, [slug, attempt]);
 
   if (missing) return <NotFound />;
+  if (failed && !post?.hasBody) {
+    return (
+      <div className="mx-auto max-w-xl px-5 pt-16" role="alert">
+        <h1 className="display text-4xl text-ink">This article didn’t load.</h1>
+        <p className="mt-4 text-ink-2">Check your connection and try again.</p>
+        <button
+          type="button"
+          onClick={() => setAttempt((n) => n + 1)}
+          className="pressable mt-6 h-11 rounded-full bg-ink px-5 text-[15px] font-medium text-bg"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
   if (!post) {
     return (
       <div className={clsx(GRID, 'animate-pulse pt-14')} aria-busy="true">
@@ -335,6 +356,13 @@ function PostView({ post: initialPost, posts }: { post: Post; posts: Post[] | nu
 
         <div className={COLUMN}>
           <div ref={bodyRef} className="prose" dangerouslySetInnerHTML={{ __html: html }} />
+          {post.hasBody === false && (
+            <div className="animate-pulse space-y-4" aria-busy="true" aria-label="Loading the article">
+              {['w-full', 'w-11/12', 'w-full', 'w-3/4', 'w-full', 'w-5/6'].map((w, i) => (
+                <div key={i} className={clsx('h-4 rounded bg-surface-2', w)} />
+              ))}
+            </div>
+          )}
 
           <div className="mt-14 border-t border-line pt-8">
             <h2 className="mb-4 text-[15px] font-medium text-ink">How did this land?</h2>
@@ -349,7 +377,7 @@ function PostView({ post: initialPost, posts }: { post: Post; posts: Post[] | nu
               <Link to={paths.profile(post.author.username)} className="text-lg font-medium text-ink hover:underline">
                 {post.author.displayName}
               </Link>
-              <p className="mt-1 text-[14.5px] leading-relaxed text-ink-2">{post.author.bio || `Writes on 3Z0 as @${post.author.username}.`}</p>
+              <p className="mt-1 text-[14.5px] leading-relaxed text-ink-2">{post.author.bio || `Writes on ${SITE_NAME} as @${post.author.username}.`}</p>
             </div>
             <FollowButton following={following} onToggle={toggleFollow} />
           </div>

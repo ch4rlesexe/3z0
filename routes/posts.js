@@ -16,7 +16,6 @@
 
 const express = require('express');
 const crypto = require('crypto');
-const { containsBadWords } = require('../utils/filter');
 const { body, validationResult } = require('express-validator');
 const { createLimiter } = require('../lib/rate-limit');
 const { methodRateLimit, createIpLimiter, createUserOrIpLimiter, IS_PRODUCTION } = require('../lib/route-rate-limits');
@@ -35,6 +34,7 @@ const { ciLike } = require('../lib/search-sql');
 const sanitizer = require('sanitize-html');
 const { optimizeImage } = require('../utils/image-optimizer');
 const { POST_COUNT_JOINS, POST_COUNT_SELECT } = require('../lib/post-aggregates');
+const { toListPosts, readMinutes } = require('../lib/post-list');
 const { normalizeCategoryValue, persistCategories, splitCategories } = require('../lib/post-categories');
 const { mutedFilterSql, isSeparated } = require('../lib/user-mutes');
 const { blockIfMuted } = require('../middleware/mute-check');
@@ -63,8 +63,11 @@ const {
     adjustPostCommentCount,
 } = require('../lib/post-counts');
 const { applyPostPublishDelta } = require('../lib/profile-stats');
+const { moderateNewComment } = require('../lib/comment-moderation');
+const { notifyCommentPublished } = require('../lib/comment-notifications');
+const { parseId, requireNumericParams } = require('../lib/param-guards');
 const { normalizeUserContentRow } = require('../lib/user-content-soft-delete');
-const { preparePostContentForStorage, preparePostContentForDisplay } = require('../lib/quill-content');
+const { contentToPlainText, preparePostContentForStorage, preparePostContentForDisplay } = require('../lib/quill-content');
 const { sendValidationError } = require('../lib/validation-response');
 const { checkGrammar } = require('../lib/grammar-check');
 const { pdfToBlogContent, applyImageUrls } = require('../lib/pdf-import');
@@ -73,6 +76,16 @@ const { recordPostRevision, recordPostActivityEvent, listPostRevisions, getPostR
 const { markdownToQuillDelta } = require('../lib/markdown-to-delta');
 
 const router = express.Router();
+requireNumericParams(router, ['revisionId', 'userId']);
+
+// Here `:id` may also be a slug. Handlers treat whatever isNaN() accepts as a
+// number, so refuse text such as '26e9' that is numeric without being an id.
+router.param('id', (req, res, next, value) => {
+    if (!isNaN(value) && parseId(value) === null) {
+        return res.status(404).json({ message: 'Post not found' });
+    }
+    return next();
+});
 
 router.use(methodRateLimit(
     createIpLimiter('rte-posts-read', 100, 400),
@@ -455,7 +468,7 @@ router.get('/', postListLimiter, optionalAuth, async (req, res) => {
         if (search) {
             searchFilter = await buildPostSearchFilter(pool, search, { tagSearchExpr });
             if (searchFilter.clause) {
-                whereParts.push(searchFilter.clause.replace(/^AND\s+/, ''));
+                whereParts.push(searchFilter.clause.trim().replace(/^AND\s+/, ''));
                 params.push(...searchFilter.params);
             }
         }
@@ -570,7 +583,7 @@ router.get('/', postListLimiter, optionalAuth, async (req, res) => {
             await attachCoauthorsToPosts(posts);
 
             return {
-                posts,
+                posts: toListPosts(posts),
                 filters: {
                     search,
                     category: category || null,
@@ -786,7 +799,7 @@ router.get('/featured', postListLimiter, async (req, res) => {
 
             const posts = featuredRows.slice(0, limit);
             await attachCoauthorsToPosts(posts);
-            return { posts };
+            return { posts: toListPosts(posts) };
         });
 
         setPublicCacheHeaders(res, hit);
@@ -826,7 +839,7 @@ router.get('/trending', postListLimiter, async (req, res) => {
                 [limit]
             );
             await attachCoauthorsToPosts(rows);
-            return { posts: rows };
+            return { posts: toListPosts(rows) };
         });
 
         setPublicCacheHeaders(res, hit);
@@ -865,7 +878,7 @@ router.get('/recommended', postListLimiter, optionalAuth, async (req, res) => {
                     [limit]
                 );
                 await attachCoauthorsToPosts(rows);
-                return { posts: rows };
+                return { posts: toListPosts(rows) };
             });
             setPublicCacheHeaders(res, hit);
             return res.json(value || { posts: [] });
@@ -988,7 +1001,7 @@ router.get('/recommended', postListLimiter, optionalAuth, async (req, res) => {
         }
 
         await attachCoauthorsToPosts(rows);
-        res.json({ posts: rows });
+        res.json({ posts: toListPosts(rows) });
     } catch (error) {
         console.error('Get recommended posts error:', error);
         res.status(500).json({ message: 'Server error' });
@@ -1101,6 +1114,7 @@ router.get('/id/:id', postViewLimiter, optionalAuth, async (req, res) => {
             post = await fetchPostWithCounts(whereClause, params);
             if (!post) return res.status(404).json({ message: 'Post not found' });
             await attachPostPublicExtras(post, req);
+            post.read_minutes = readMinutes(contentToPlainText(post.content));
             post.content = preparePostContentForDisplay(post.content);
         } else {
             const postId = isNumeric ? Number(id) : null;
@@ -1759,6 +1773,14 @@ function postIsStaffDisabled(post) {
     return value === true || value === 1 || value === '1';
 }
 
+/** Enabling puts a post back as it was: a draft stays a draft, it is not published. */
+function statusWhenEnabled(post) {
+    if (postIsStaffDisabled(post) && post.status_before_disable) return post.status_before_disable;
+    // Archived by its author, or disabled before the earlier status was kept.
+    if (postIsStaffDisabled(post) || post.status === 'archived') return post.published_at ? 'published' : 'draft';
+    return post.status;
+}
+
 /** Staff lock can be lifted only by an admin who can edit posts, not by the author. */
 async function userCanModerateStaffDisabledPost(user) {
     if (!user || !user.is_admin) return false;
@@ -1892,7 +1914,10 @@ router.patch('/:id/disable', authenticateToken, requireAdmin, requirePermission(
         }
         const { disabled } = req.body;
 
-        const [posts] = await pool.execute('SELECT author_id, status, slug FROM posts WHERE id = ?', [id]);
+        const [posts] = await pool.execute(
+            'SELECT author_id, status, slug, published_at, staff_disabled, status_before_disable FROM posts WHERE id = ?',
+            [id]
+        );
         
         if (posts.length === 0) {
             return res.status(404).json({ message: 'Post not found' });
@@ -1900,11 +1925,11 @@ router.patch('/:id/disable', authenticateToken, requireAdmin, requirePermission(
 
         // Use archived (not draft) so authors cannot quietly republish a staff-disabled post.
         // staff_disabled distinguishes this from an author archiving their own post.
-        const newStatus = disabled ? 'archived' : 'published';
-        const staffDisabled = disabled ? 1 : 0;
+        const newStatus = disabled ? 'archived' : statusWhenEnabled(posts[0]);
+        const statusBefore = postIsStaffDisabled(posts[0]) ? posts[0].status_before_disable : posts[0].status;
         await pool.execute(
-            'UPDATE posts SET status = ?, staff_disabled = ? WHERE id = ?',
-            [newStatus, staffDisabled, id]
+            'UPDATE posts SET status = ?, staff_disabled = ?, status_before_disable = ? WHERE id = ?',
+            [newStatus, disabled ? 1 : 0, disabled ? statusBefore : null, id]
         );
 
         await applyPostPublishDelta(posts[0].author_id, posts[0].status, newStatus);
@@ -1914,7 +1939,7 @@ router.patch('/:id/disable', authenticateToken, requireAdmin, requirePermission(
 
         schedulePostCacheInvalidate(id, posts[0].slug);
 
-        res.json({ message: `Post ${disabled ? 'disabled' : 'enabled'} successfully` });
+        res.json({ message: `Post ${disabled ? 'disabled' : 'enabled'} successfully`, status: newStatus });
 
     } catch (error) {
         console.error('Disable post error:', error);
@@ -1937,8 +1962,6 @@ router.put('/:id/author', authenticateToken, postWriteLimiter, flexibleUpload, p
             id = pRes[0].id;
         }
         const { title, content, excerpt, category, tags, status } = req.body;
-        const normalizedCategory = normalizeCategoryValue(category);
-        const safeContent = preparePostContentForStorage(content);
 
         // Check if post exists
         const [posts] = await pool.execute(
@@ -1975,6 +1998,10 @@ router.put('/:id/author', authenticateToken, postWriteLimiter, flexibleUpload, p
                 return res.status(403).json({ message: 'You are not allowed to edit this post' });
             }
         }
+
+        // Only once the caller is known to be allowed: this parses the whole body.
+        const normalizedCategory = normalizeCategoryValue(category);
+        const safeContent = preparePostContentForStorage(content);
 
         let slug = post.slug;
         if (title !== post.title) {
@@ -2232,7 +2259,7 @@ router.get('/:id/revisions/:revisionId', authenticateToken, postAuthorReadLimite
 });
 
 /**
- * Restore a revision snapshot onto the live post.
+ * Restore a revision snapshot onto the live post. Its status and publish date stay as they are.
  * Saves a new revision of the current state first, then applies the snapshot.
  */
 router.post('/:id/revisions/:revisionId/restore', authenticateToken, postWriteLimiter, async (req, res) => {
@@ -2265,7 +2292,6 @@ router.post('/:id/revisions/:revisionId/restore', authenticateToken, postWriteLi
             return res.status(403).json({ message: STAFF_DISABLED_MESSAGE });
         }
 
-        let isCoauthor = false;
         if (!canManagePost(req.user, post)) {
             const [co] = await pool.execute(
                 "SELECT id FROM post_coauthors WHERE post_id = ? AND user_id = ? AND status = 'accepted'",
@@ -2274,18 +2300,15 @@ router.post('/:id/revisions/:revisionId/restore', authenticateToken, postWriteLi
             if (!co.length) {
                 return res.status(403).json({ message: 'You are not allowed to restore this post' });
             }
-            isCoauthor = true;
         }
 
         const revision = await getPostRevision(pool, id, revisionId);
         if (!revision) return res.status(404).json({ message: 'Revision not found' });
 
-        let nextStatus = revision.status || post.status;
-        let nextPublishedAt = revision.published_at || post.published_at;
-        if (isCoauthor) {
-            nextStatus = post.status;
-            nextPublishedAt = post.published_at;
-        }
+        // Restoring brings back what the post said, not whether it is public: an old
+        // draft snapshot must not take a live post offline, nor publish a withdrawn one.
+        const nextStatus = post.status;
+        const nextPublishedAt = post.published_at;
         const nextStaffDisabled = postIsStaffDisabled(post) && nextStatus === 'archived' ? 1 : 0;
 
         const nextTags = Array.isArray(revision.tags) ? revision.tags : [];
@@ -2375,20 +2398,39 @@ router.post('/:id/revisions/:revisionId/restore', authenticateToken, postWriteLi
     }
 });
 
+/**
+ * The post behind `:id` (number or slug) if this reader may open it: public posts for
+ * everyone, any other only for its writers and staff. What hangs off a post follows the same rule.
+ * @returns {Promise<{ id: number, author_id: number } | null>}
+ */
+async function findReadablePost(ref, user) {
+    const isNumeric = /^\d+$/.test(String(ref));
+    const [rows] = await pool.execute(
+        `SELECT id, author_id,
+                CASE WHEN status = 'published' OR (status = 'scheduled' AND published_at <= NOW()) THEN 1 ELSE 0 END AS is_public
+         FROM posts WHERE ${isNumeric ? 'id' : 'slug'} = ?`,
+        [isNumeric ? Number(ref) : ref]
+    );
+    const post = rows[0];
+    if (!post) return null;
+    if (Number(post.is_public) === 1 || canManagePost(user, post)) return post;
+    if (!user) return null;
+    const [coauthors] = await pool.execute(
+        "SELECT id FROM post_coauthors WHERE post_id = ? AND user_id = ? AND status = 'accepted'",
+        [post.id, user.id]
+    );
+    return coauthors.length ? post : null;
+}
+
 // Get co-authors for a post (all statuses for author/admin, only accepted for others)
 router.get('/:id/coauthors', postListLimiter, optionalAuth, async (req, res) => {
     try {
-        let { id } = req.params;
-        if (id && isNaN(id)) {
-            const [pRes] = await pool.execute('SELECT id FROM posts WHERE slug = ?', [id]);
-            if (pRes.length === 0) return res.status(404).json({ message: 'Post not found' });
-            id = pRes[0].id;
-        }
-        const [posts] = await pool.execute('SELECT author_id FROM posts WHERE id = ?', [id]);
-        if (posts.length === 0) return res.status(404).json({ message: 'Post not found' });
+        const post = await findReadablePost(req.params.id, req.user);
+        if (!post) return res.status(404).json({ message: 'Post not found' });
+        const { id } = post;
 
         const isAdmin = req.user && req.user.is_admin;
-        const isAuthor = req.user && parseInt(req.user.id) === parseInt(posts[0].author_id);
+        const isAuthor = req.user && Number(req.user.id) === Number(post.author_id);
         
         let query = `
             SELECT c.id as coauthor_id, c.status, u.id as user_id, u.username, u.display_name, u.profile_picture 
@@ -3000,18 +3042,7 @@ router.post('/:id/comments', commentCreateLimiter, authenticateToken, blockIfMut
             verifiedParentId = numericParent;
         }
 
-        let isApproved = true;
-        let isHidden = false;
-
-        if (containsBadWords(safeContent)) {
-            isApproved = false;
-            isHidden = true;
-        } else {
-            try {
-                const [mod] = await pool.execute('SELECT value FROM site_settings WHERE `key` = ?', ['comment_moderation']);
-                if (mod && mod[0] && String(mod[0].value).toLowerCase() === 'manual_approve') isApproved = false;
-            } catch (_) {}
-        }
+        const { isApproved, isHidden } = await moderateNewComment(safeContent, req.user);
 
         const [result] = await pool.execute(
             'INSERT INTO comments (post_id, user_id, parent_id, content, is_approved, is_hidden) VALUES (?, ?, ?, ?, ?, ?)',
@@ -3026,48 +3057,14 @@ router.post('/:id/comments', commentCreateLimiter, authenticateToken, blockIfMut
             await adjustPostCommentCount(id, 1);
         }
 
-        // Notify post author about the new comment (if not commenting on own post)
-        if (postAuthorId && postAuthorId !== req.user.id) {
-            const commenterName = safeNameForNotification(req.user.first_name, req.user.display_name, req.user.username);
-            await createNotification({
-                userId: postAuthorId,
-                fromUserId: req.user.id,
-                type: 'comment',
-                title: 'New Comment',
-                message: `${commenterName} commented on your post`,
-                data: { related_id: id },
-                actionUrl: `${process.env.BASE_URL || ''}/blogs/${posts[0].slug}`
+        // Held or filtered comments notify nobody until a moderator approves them.
+        if (isApproved) {
+            await notifyCommentPublished({
+                author: req.user,
+                post: posts[0],
+                mentions,
+                isReply: !!verifiedParentId,
             });
-        }
-
-        // Create notifications for mentioned users
-        if (mentions && mentions.length > 0) {
-            for (const username of mentions) {
-                try {
-                    // Get the mentioned user's ID
-                    const mentionedUser = await findPublicUserByUsername(pool, username);
-
-                    if (mentionedUser) {
-                        const mentionedUserId = mentionedUser.id;
-                        
-                        // Don't notify the commenter about their own mention
-                        if (mentionedUserId !== req.user.id) {
-                            const mentionerName = safeNameForNotification(req.user.first_name, req.user.display_name, req.user.username);
-                            await createNotification({
-                                userId: mentionedUserId,
-                                fromUserId: req.user.id,
-                                type: 'mention',
-                                title: 'You were mentioned',
-                                message: `${mentionerName} mentioned you in a comment`,
-                                data: { related_id: Number(id) || null },
-                                actionUrl: `${process.env.BASE_URL || ''}/blogs/${posts[0].slug}`
-                            });
-                        }
-                    }
-                } catch (error) {
-                    console.error('Error creating mention notification:', error);
-                }
-            }
         }
 
         // Log comment creation activity
@@ -3076,8 +3073,10 @@ router.post('/:id/comments', commentCreateLimiter, authenticateToken, blockIfMut
         schedulePostCacheInvalidate(id, posts[0].slug);
 
         res.status(201).json({
-            message: 'Comment added successfully',
-            commentId: result.insertId
+            message: isApproved ? 'Comment added successfully' : 'Your comment is waiting for review',
+            commentId: result.insertId,
+            isApproved,
+            isHidden
         });
 
     } catch (error) {
@@ -3089,12 +3088,9 @@ router.post('/:id/comments', commentCreateLimiter, authenticateToken, blockIfMut
 // Get reactions for a post
 router.get('/:id/reactions', postListLimiter, optionalAuth, async (req, res) => {
     try {
-        let { id } = req.params;
-        if (id && isNaN(id)) {
-            const [pRes] = await pool.execute('SELECT id FROM posts WHERE slug = ?', [id]);
-            if (pRes.length === 0) return res.status(404).json({ message: 'Post not found' });
-            id = pRes[0].id;
-        }
+        const post = await findReadablePost(req.params.id, req.user);
+        if (!post) return res.status(404).json({ message: 'Post not found' });
+        const { id } = post;
 
         const postVer = await getPostVersion(id);
         const cacheKey = reactionsCacheKey(id, postVer);
@@ -3141,12 +3137,9 @@ router.get('/:id/reactions', postListLimiter, optionalAuth, async (req, res) => 
 // Get comments for a post (paginated by top-level; include current user's own pending so they see their reply)
 router.get('/:id/comments', postListLimiter, optionalAuth, async (req, res) => {
     try {
-        let { id } = req.params;
-        if (id && isNaN(id)) {
-            const [pRes] = await pool.execute('SELECT id FROM posts WHERE slug = ?', [id]);
-            if (pRes.length === 0) return res.status(404).json({ message: 'Post not found' });
-            id = pRes[0].id;
-        }
+        const post = await findReadablePost(req.params.id, req.user);
+        if (!post) return res.status(404).json({ message: 'Post not found' });
+        const { id } = post;
         const userId = req.user ? req.user.id : null;
         const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 50);
         const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);

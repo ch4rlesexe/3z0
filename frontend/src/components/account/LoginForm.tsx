@@ -15,6 +15,7 @@ import { EASE_OUT, SwapLabel } from '../controls';
 import { readTurnstileToken, Turnstile } from '../Turnstile';
 import { OAuthButtons } from './OAuthButtons';
 import { PasswordField } from './PasswordField';
+import { ResendVerificationButton } from './ResendVerification';
 
 type Message = { text: string; tone: 'error' | 'info' };
 
@@ -99,6 +100,8 @@ export function LoginForm({
   const [backup, setBackup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
+  /** The address the server says still has to be confirmed. */
+  const [unverified, setUnverified] = useState('');
   const [captchaRequired, setCaptchaRequired] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
@@ -143,6 +146,7 @@ export function LoginForm({
     }
     setBusy(true);
     setMessage(null);
+    setUnverified('');
     const r = await signIn({
       email: email.trim(),
       password,
@@ -171,6 +175,7 @@ export function LoginForm({
       setRetryUntil(Date.now() + Math.min(r.retryAfter, 15 * 60) * 1000);
       setNow(Date.now());
     }
+    if (r.reason === 'unverified') setUnverified(email.trim());
     setMessage({ text: r.message, tone: 'error' });
   };
 
@@ -267,6 +272,7 @@ export function LoginForm({
           </p>
         )}
       </div>
+      {unverified && <ResendVerificationButton key={unverified} email={unverified} />}
 
       <button
         type="submit"

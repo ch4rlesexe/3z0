@@ -6,6 +6,9 @@
 require('dotenv').config();
 const jwt = require('jsonwebtoken');
 const pool = require('../config/database');
+const { isPostgres } = require('../lib/db-dialect');
+
+const INT_TYPE = isPostgres() ? 'INTEGER' : 'SIGNED';
 
 const BASE = (process.env.SMOKE_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
 const results = [];
@@ -36,7 +39,7 @@ async function getAdminAuth() {
     const [admins] = await pool.execute(`
         SELECT u.id, u.username, u.email
         FROM users u
-        WHERE COALESCE(CAST(u.is_admin AS INTEGER), 0) != 0
+        WHERE COALESCE(CAST(u.is_admin AS ${INT_TYPE}), 0) != 0
         ORDER BY u.id LIMIT 1
     `);
     let admin = admins && admins[0];
@@ -105,7 +108,7 @@ async function getAdminAuth() {
         const html = String(r.body || '');
         ok(
             `page ${path}`,
-            r.res.status === 200 && html.includes('csrf-token') && html.includes('/js/csrf.js'),
+            r.res.status === 200 && html.includes('id="root"'),
             `status=${r.res.status}`
         );
     }

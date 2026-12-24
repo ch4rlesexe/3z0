@@ -5,6 +5,62 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.3] - 2026-12-23
+
+### Added
+
+- **Signed-in devices** in Account → Security: see each one, sign out one or all others
+- **Security emails** for a sign-in from a new browser, password, email and two-factor changes, and changes made by staff
+- **Resend the verification email** from the sign-in, sign-up and verify screens
+- Unsaved post text is kept in the writer's browser (14 days) and comes back after a reload, a crash or signing in again
+- A switch for sign-ups in the staff settings, and a sign-in link for staff on the maintenance page
+- CI type-checks and builds the frontend
+
+### Changed
+
+- The old HTML frontend is gone (`public/*.html`, `public/js`, `public/admin`, `views/`): every page is the built app. Legal texts live in `content/documents/`
+- Post lists send an excerpt and the reading time instead of whole articles
+- Pages load their own script: the main one went from 1.39 MB to 0.19 MB
+- Changing your email address, and turning on two-factor, needs your password or a code sent to the current address
+- Staff cannot ask for the code that removes someone's two-factor for 7 days after staff changed that account's email address
+- Enabling a post that staff disabled puts it back as it was: a draft stays a draft
+- "Sign out" ends the session on that device only
+- Site name, tagline and theme reach the public site on MySQL too, page titles and texts included; the retired `classic` theme shows as `ocean`
+- The Content-Security-Policy allows no CDNs any more
+
+### Fixed
+
+- Temporary bans end on time, and Unban lifts every kind of ban
+- "Hold comments for review" holds comments
+- Signing in a day after the last visit no longer signs you straight out
+- Restoring a revision puts it in the editor instead of changing the live post
+- A database outage at startup no longer sends visitors to `/setup`
+- A failed staff request can no longer stop the server
+- Unpublished posts stay hidden when Redis is off
+- Searching posts works without the full-text index
+- On MySQL, mutes, unmutes and temporary deactivations reach the punishment history, and people are told they were muted
+- "Sign out" says so when the server could not end the session
+- The phone menu is readable over the page and closes with Escape
+- The homepage starts at the top and its scenes follow scrolling, instead of playing through on load
+
+### Security
+
+- Comments, reactions and co-authors of unpublished posts are only sent to people who may open the post
+- Muted people can no longer edit earlier comments and wall messages
+- Wall messages notify at most ten mentioned people, and hidden ones stay out of the feed
+- Limits on the work that posts, comments and revision comparisons can cause
+- Staff can only hand out permissions they have themselves
+- Ids in staff requests must be plain numbers
+- Google and GitHub sign-in is tied to the browser that started it (`state`)
+
+### Notes for operators
+
+- Startup adds the `auth_sessions` table and a few columns by itself, and on MySQL turns `notifications.type` and `punishment_history.action_type` into text columns. People stay signed in, but sign-ins from before the update are not in the device list
+- Security and verification emails need SMTP and a public `BASE_URL`
+- `signup_open` is enforced now: if it is saved as `0`, sign-ups are closed after the update
+- Run `npm run migrate:performance-pack` once if you never have, for fast search
+- Custom pages or scripts that loaded files from `/js`, `/css` or `/styling` must stop doing so
+
 ## [2.0.2] - 2026-12-22
 
 First release published to the public repository.

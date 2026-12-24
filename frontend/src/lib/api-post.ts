@@ -87,6 +87,7 @@ export function normPostComment(r: Raw): PostComment {
 
 /** Demo data (dev only, when no API is running), shaped and sorted like the server's. */
 function demoPage(post: Post, sort: CommentSort): CommentPage {
+  if (!import.meta.env.DEV) return { comments: [], total: 0, hasMore: false };
   const all: PostComment[] = mockComments(post).map((c) => ({
     ...c,
     upvotes: Math.max(0, c.score),
@@ -135,19 +136,30 @@ export async function fetchCommentPage(
   return { comments, total: num(d.total), hasMore: !!d.hasMore };
 }
 
-export async function createComment(postId: string, content: string, mentions: string[]): Promise<string> {
-  const d = await send<{ commentId?: unknown }>('POST', `/api/posts/${enc(postId)}/comments`, { content, mentions });
-  return str(d.commentId);
+/** Whether the comment is public, waits for a moderator, or was hidden by the word filter. */
+export interface CommentState {
+  pending: boolean;
+  hidden: boolean;
 }
 
-export async function createReply(parentId: string, content: string, mentions: string[]): Promise<string> {
-  const d = await send<{ replyId?: unknown }>('POST', `/api/comments/${enc(parentId)}/replies`, { content, mentions });
-  return str(d.replyId);
+function commentState(d: { isApproved?: unknown; isHidden?: unknown }): CommentState {
+  const hidden = flag(d.isHidden);
+  return { hidden, pending: !hidden && d.isApproved != null && !flag(d.isApproved) };
 }
 
-export async function updateComment(id: string, content: string): Promise<{ message: string; isHidden: boolean }> {
-  const d = await send<{ message?: unknown; isHidden?: unknown }>('PUT', `/api/comments/${enc(id)}`, { content });
-  return { message: str(d.message), isHidden: flag(d.isHidden) };
+export async function createComment(postId: string, content: string, mentions: string[]): Promise<CommentState & { id: string }> {
+  const d = await send<Raw>('POST', `/api/posts/${enc(postId)}/comments`, { content, mentions });
+  return { id: str(d.commentId), ...commentState(d) };
+}
+
+export async function createReply(parentId: string, content: string, mentions: string[]): Promise<CommentState & { id: string }> {
+  const d = await send<Raw>('POST', `/api/comments/${enc(parentId)}/replies`, { content, mentions });
+  return { id: str(d.replyId), ...commentState(d) };
+}
+
+export async function updateComment(id: string, content: string): Promise<CommentState & { message: string }> {
+  const d = await send<Raw>('PUT', `/api/comments/${enc(id)}`, { content });
+  return { message: str(d.message), ...commentState(d) };
 }
 
 export async function removeComment(id: string): Promise<'user' | 'moderator'> {

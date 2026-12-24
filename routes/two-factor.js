@@ -2,7 +2,8 @@
  * Two-Factor Authentication (TOTP) Routes
  *
  * Endpoints:
- *   POST /api/2fa/setup            - Begin enrollment; returns secret + QR data URL
+ *   POST /api/2fa/setup            - Begin enrollment (requires password or an
+ *                                    emailed code); returns secret + QR data URL
  *   POST /api/2fa/verify-setup     - Finish enrollment by proving possession
  *   POST /api/2fa/disable          - Disable 2FA (requires password + code)
  *   POST /api/2fa/backup-codes     - Regenerate backup codes (requires code)
@@ -41,6 +42,7 @@ const {
     clearPendingTotpRedis,
 } = require('../lib/totp-pending');
 const { verifyAndConsumeTotp } = require('../lib/totp-consume');
+const { verifyAccountConfirmation } = require('../lib/account-confirm');
 
 const router = express.Router();
 
@@ -75,7 +77,7 @@ const twoFactorVerifyLimiter = createLimiter({
 const twoFactorSetupLimiter = createLimiter({
     prefix: 'rte-2fa-setup',
     windowMs: 60 * 60 * 1000,
-    max: 5,
+    max: 10, // leaves room for a mistyped password
     keyGenerator: (req) => (req.user && req.user.id) ? `u:${req.user.id}` : `ip:${req.ip}`,
     message: { message: 'Too many 2FA setup attempts. Please wait before trying again.' },
 });
@@ -136,6 +138,7 @@ async function consumeBackupCode(userId, storedHashes, submittedCode) {
  * fail the `tv` check on next request.
  */
 const { invalidateUserSessions } = require('../lib/session-invalidate');
+const { sendSecurityAlert } = require('../lib/security-alerts');
 
 async function bumpTokenVersion(userId) {
     try {
@@ -202,6 +205,17 @@ router.post('/setup', authenticateToken, twoFactorSetupLimiter, async (req, res)
         if (rows[0].totp_enabled) {
             return res.status(400).json({ message: '2FA is already enabled. Disable it first before re-enrolling.' });
         }
+
+        // An open session alone must not be enough: whoever adds the authenticator can lock the owner out.
+        const { password, code: confirmCode } = req.body || {};
+        const confirmed = await verifyAccountConfirmation(req.user.id, password || confirmCode, {
+            action: 'two_factor',
+            totpCode: confirmCode,
+        });
+        if (!confirmed.ok) {
+            return res.status(confirmed.status || 401).json({ message: confirmed.message, confirmationRequired: true });
+        }
+
         const siteName = (process.env.TOTP_ISSUER || '3Z0').slice(0, 40);
         const label = `${siteName}:${rows[0].email || rows[0].username || `user-${req.user.id}`}`;
         const secret = speakeasy.generateSecret({ name: label, issuer: siteName, length: 20 });
@@ -257,6 +271,7 @@ router.post('/verify-setup', authenticateToken, twoFactorVerifyLimiter, async (r
         await bumpTokenVersion(req.user.id);
 
         logSecurityEvent('mfa.enabled', req, { userId: req.user.id });
+        void sendSecurityAlert('two_factor_enabled', { userId: req.user.id, req });
         res.json({
             message: '2FA enabled successfully.',
             backupCodes: plainCodes,
@@ -312,6 +327,7 @@ router.post('/disable', authenticateToken, twoFactorVerifyLimiter, async (req, r
         await bumpTokenVersion(req.user.id);
 
         logSecurityEvent('mfa.disabled', req, { userId: req.user.id });
+        void sendSecurityAlert('two_factor_disabled', { userId: req.user.id, req });
         res.json({ message: '2FA disabled.' });
     } catch (err) {
         console.error('2FA disable error:', err);
@@ -349,6 +365,7 @@ router.post('/backup-codes', authenticateToken, twoFactorVerifyLimiter, async (r
             [JSON.stringify(hashed), req.user.id]
         );
         logSecurityEvent('mfa.backup_codes_regenerated', req, { userId: req.user.id });
+        void sendSecurityAlert('backup_codes_replaced', { userId: req.user.id, req });
         res.json({
             backupCodes: plainCodes,
             notice: 'These replace your previous backup codes. Store them securely.'
