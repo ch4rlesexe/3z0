@@ -4,12 +4,15 @@ const fs = require('fs');
 const path = require('path');
 const jwt = require('jsonwebtoken');
 const pool = require('../../config/database');
+const { isPostgres } = require('../../lib/db-dialect');
+
+const INT_TYPE = isPostgres() ? 'INTEGER' : 'SIGNED';
 
 (async () => {
     const [admins] = await pool.execute(`
         SELECT id, username, COALESCE(token_version, 0) AS tv
         FROM users
-        WHERE COALESCE(CAST(is_admin AS INTEGER), 0) != 0
+        WHERE COALESCE(CAST(is_admin AS ${INT_TYPE}), 0) != 0
         ORDER BY id LIMIT 1
     `);
     const u = admins[0];

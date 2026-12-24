@@ -2,33 +2,37 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Toaster } from 'sonner';
 import type { Post } from './lib/types';
 import { fetchSession, getJson, getPosts, setUnauthorizedHandler } from './lib/api';
-import { markSessionReady, syncLegacyAuthCache } from './lib/auth';
+import { markSessionReady } from './lib/auth';
 import { useStore } from './lib/store';
 import { getAdminBase, setAdminBase, useRouter } from './lib/router';
 import { CommandMenu, Footer, Nav } from './components/Chrome';
 import { SiteWidgets } from './components/SiteWidgets';
 import { ConfirmProvider } from './ui/kit';
-import { Home } from './pages/Home';
-import { About } from './pages/About';
-import { Contact } from './pages/Contact';
-import { SignUpPage } from './pages/SignUp';
-import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/Auth';
-import { AccountPage } from './pages/Account';
-import { ContributorPage } from './pages/Contributor';
-import { LoginPage, ReactivatePage } from './pages/Login';
-import { NotificationsPage } from './pages/Notifications';
-import { ThreadPage } from './pages/Thread';
-import { DocumentPage } from './pages/Document';
-import { SearchPage } from './pages/Search';
-import { SetupPage } from './pages/Setup';
-// The article, profile and archive pages are their own chunks (comments,
-// reactions, filters), fetched in the background once the landing is idle.
+// Every page is its own chunk, so nobody downloads the landing animations, the
+// post editor or the account screens before opening them. The pages readers go
+// to next are fetched in the background once the first one is idle.
 const loadPost = () => import('./pages/Post');
 const loadProfile = () => import('./pages/Profile');
 const loadArticles = () => import('./pages/Articles');
 const PostPage = lazy(() => loadPost().then((m) => ({ default: m.PostPage })));
 const Profile = lazy(() => loadProfile().then((m) => ({ default: m.Profile })));
 const Articles = lazy(() => loadArticles().then((m) => ({ default: m.Articles })));
+const Home = lazy(() => import('./pages/Home').then((m) => ({ default: m.Home })));
+const About = lazy(() => import('./pages/About').then((m) => ({ default: m.About })));
+const Contact = lazy(() => import('./pages/Contact').then((m) => ({ default: m.Contact })));
+const SignUpPage = lazy(() => import('./pages/SignUp').then((m) => ({ default: m.SignUpPage })));
+const AccountPage = lazy(() => import('./pages/Account').then((m) => ({ default: m.AccountPage })));
+const ContributorPage = lazy(() => import('./pages/Contributor').then((m) => ({ default: m.ContributorPage })));
+const NotificationsPage = lazy(() => import('./pages/Notifications').then((m) => ({ default: m.NotificationsPage })));
+const ThreadPage = lazy(() => import('./pages/Thread').then((m) => ({ default: m.ThreadPage })));
+const DocumentPage = lazy(() => import('./pages/Document').then((m) => ({ default: m.DocumentPage })));
+const SearchPage = lazy(() => import('./pages/Search').then((m) => ({ default: m.SearchPage })));
+const SetupPage = lazy(() => import('./pages/Setup').then((m) => ({ default: m.SetupPage })));
+const ForgotPasswordPage = lazy(() => import('./pages/Auth').then((m) => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import('./pages/Auth').then((m) => ({ default: m.ResetPasswordPage })));
+const VerifyEmailPage = lazy(() => import('./pages/Auth').then((m) => ({ default: m.VerifyEmailPage })));
+const LoginPage = lazy(() => import('./pages/Login').then((m) => ({ default: m.LoginPage })));
+const ReactivatePage = lazy(() => import('./pages/Login').then((m) => ({ default: m.ReactivatePage })));
 // The staff panel is its own bundle, only fetched by staff.
 const AdminApp = lazy(() => import('./admin/AdminApp').then((m) => ({ default: m.AdminApp })));
 
@@ -44,6 +48,8 @@ function PageFallback() {
 import { NotFound } from './pages/NotFound';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SignInDialog } from './components/SignIn';
+import { HOME_TITLE, SITE_NAME } from './lib/site';
+import { clearSessionState } from './lib/session-timeout';
 
 export function App() {
   const setSource = useStore((s) => s.setSource);
@@ -51,7 +57,6 @@ export function App() {
   const setSessionChecked = useStore((s) => s.setSessionChecked);
   const me = useStore((s) => s.me);
   const theme = useStore((s) => s.theme);
-  const sessionChecked = useStore((s) => s.sessionChecked);
   const [posts, setPosts] = useState<Post[] | null>(null);
   const { route } = useRouter();
 
@@ -61,6 +66,8 @@ export function App() {
       void loadPost();
       void loadProfile();
       void loadArticles();
+      void import('./components/SignInPopup');
+      void import('./components/CommandMenu');
     });
   }, []);
 
@@ -87,14 +94,12 @@ export function App() {
         setMe(await fetchSession());
       })
       .finally(() => {
+        // The last session ended while the site was closed: its limits must not apply to the next one.
+        if (!useStore.getState().me) clearSessionState();
         setSessionChecked(true);
         markSessionReady();
       });
   }, [setSource, setMe, setSessionChecked]);
-
-  useEffect(() => {
-    if (sessionChecked) syncLegacyAuthCache(me);
-  }, [me, sessionChecked]);
 
   // Staff: learn where the panel lives so the menu can link to it.
   useEffect(() => {
@@ -111,32 +116,32 @@ export function App() {
 
   useEffect(() => {
     const titles: Record<string, string> = {
-      home: '3Z0 - Think beyond the surface',
-      articles: 'Blog · 3Z0',
-      about: 'About · 3Z0',
-      contact: 'Contact · 3Z0',
-      signup: 'Sign up · 3Z0',
-      forgot: 'Reset password · 3Z0',
-      reset: 'Choose a password · 3Z0',
-      verify: 'Verify email · 3Z0',
-      login: 'Sign in · 3Z0',
-      account: 'Account · 3Z0',
-      contributor: 'Contributor · 3Z0',
-      notifications: 'Notifications · 3Z0',
-      reactivate: 'Reactivate · 3Z0',
-      notfound: 'Not found · 3Z0',
-      search: 'Search · 3Z0',
-      setup: 'Setup · 3Z0',
-      thread: 'Support ticket · 3Z0',
+      home: HOME_TITLE,
+      articles: `Blog · ${SITE_NAME}`,
+      about: `About · ${SITE_NAME}`,
+      contact: `Contact · ${SITE_NAME}`,
+      signup: `Sign up · ${SITE_NAME}`,
+      forgot: `Reset password · ${SITE_NAME}`,
+      reset: `Choose a password · ${SITE_NAME}`,
+      verify: `Verify email · ${SITE_NAME}`,
+      login: `Sign in · ${SITE_NAME}`,
+      account: `Account · ${SITE_NAME}`,
+      contributor: `Contributor · ${SITE_NAME}`,
+      notifications: `Notifications · ${SITE_NAME}`,
+      reactivate: `Reactivate · ${SITE_NAME}`,
+      notfound: `Not found · ${SITE_NAME}`,
+      search: `Search · ${SITE_NAME}`,
+      setup: `Setup · ${SITE_NAME}`,
+      thread: `Support ticket · ${SITE_NAME}`,
     };
     if (route.name === 'admin') return; // the panel sets its own titles
     if (route.name === 'post') {
       const p = posts?.find((x) => x.slug === route.slug);
-      document.title = p ? `${p.title} · 3Z0` : '3Z0';
+      document.title = p ? `${p.title} · ${SITE_NAME}` : SITE_NAME;
     } else if (route.name === 'profile') {
-      document.title = `@${route.username} · 3Z0`;
+      document.title = `@${route.username} · ${SITE_NAME}`;
     } else {
-      document.title = titles[route.name] ?? '3Z0';
+      document.title = titles[route.name] ?? SITE_NAME;
     }
   }, [route, posts]);
 

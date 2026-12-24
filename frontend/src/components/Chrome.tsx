@@ -2,44 +2,24 @@
  * Global chrome: floating navigation (with the notification bell and account
  * menu from ./chrome), ⌘K command menu, compose drawer, footer.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Command } from 'cmdk';
-import { toast } from 'sonner';
-import {
-  CornerDownLeft,
-  FileText,
-  Home,
-  Link2,
-  FlaskConical,
-  Info,
-  Menu,
-  X,
-  Mail,
-  PenLine,
-  Search,
-  Moon,
-  Sun,
-} from 'lucide-react';
+import { Menu, X, PenLine, Search, Moon, Sun } from 'lucide-react';
 import clsx from 'clsx';
 import { Link, paths, useRouter, type Route } from '../lib/router';
-import { deskOf, fileOf } from '../lib/files';
-import { facetsOf } from '../lib/archive';
 import { useStore, type Theme } from '../lib/store';
-import { USERS } from '../lib/mock';
 import { goWrite, useCanWrite, writingLabel } from '../lib/writing';
-import { PUBLIC_GITHUB_URL } from '../lib/site';
+import { PUBLIC_GITHUB_URL, SITE_NAME } from '../lib/site';
 import type { Post } from '../lib/types';
-import { pluralize } from '../lib/format';
 import { getPublicSettings, type PublicSettings } from '../lib/api-site';
 import { AnimatePresence, motion } from 'motion/react';
-import { Avatar, LogoMark } from './Art';
+import { LogoMark } from './Art';
 import { AccountMenu } from './chrome/AccountMenu';
 import { NotificationBell } from './chrome/NotificationBell';
 import { Kbd, SwapLabel } from './controls';
 
 const isMac = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.userAgent);
-const MOD = isMac ? '⌘' : 'Ctrl';
+export const MOD = isMac ? '⌘' : 'Ctrl';
 
 /* ─── Theme toggle: circular reveal from the click point ─────────────── */
 export function useThemeToggle() {
@@ -113,6 +93,14 @@ export function Nav() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
   useEffect(() => setMenu(false), [route]);
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenu(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menu]);
 
   return (
     <>
@@ -137,9 +125,9 @@ export function Nav() {
           aria-label="Main"
           className="grid h-14 grid-cols-[1fr_auto] items-center gap-1 rounded-xl px-1.5 sm:px-2.5 md:grid-cols-[1fr_auto_1fr]"
         >
-          <Link to={paths.home()} className="pressable flex md:mr-3 items-center gap-2.5 justify-self-start rounded-lg px-1.5 py-1" aria-label="3Z0 home">
+          <Link to={paths.home()} className="pressable flex md:mr-3 items-center gap-2.5 justify-self-start rounded-lg px-1.5 py-1" aria-label={`${SITE_NAME} home`}>
             <LogoMark draw className="size-7 text-brand-bright" />
-            <span className="text-[15px] font-semibold tracking-tight text-ink">3Z0</span>
+            <span className="text-[15px] font-semibold tracking-tight text-ink">{SITE_NAME}</span>
           </Link>
           <ul className="hidden items-center gap-0.5 justify-self-center md:flex">
             {NAV_LINKS.map((l) => {
@@ -171,6 +159,7 @@ export function Nav() {
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
+              aria-label="Search"
               className="pressable flex h-9 items-center gap-2 rounded-lg px-2.5 text-[14px] text-ink-2 ring-1 ring-line transition-colors duration-150 hover:text-ink hover:ring-line-strong"
             >
               <Search className="size-4" />
@@ -202,6 +191,7 @@ export function Nav() {
           </div>
         </nav>
         <AnimatePresence>
+          {/* Solid, not frosted: a blur in here only sees the header (see above). */}
           {menu && (
             <motion.ul
               id="mobile-menu"
@@ -209,7 +199,7 @@ export function Nav() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6, transition: { duration: 0.12 } }}
               transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-              className="mt-2 grid gap-1 rounded-xl bg-bg/90 p-2 ring-1 ring-line backdrop-blur-xl md:hidden"
+              className="mt-2 grid gap-1 rounded-xl bg-bg p-2 shadow-[0_10px_40px_-16px_rgb(0_0_0/0.8)] ring-1 ring-line md:hidden"
             >
               {NAV_LINKS.map((l) => (
                 <li key={l.label}>
@@ -233,16 +223,17 @@ export function Nav() {
   );
 }
 
-/* ─── ⌘K command menu ──────────────────────────────────────────────────
-   No open/close animation: it's keyboard-triggered and used constantly
-   (emil-design-eng: "Raycast has no open/close animation").
-─────────────────────────────────────────────────────────────────────── */
+/* ─── ⌘K command menu ──────────────────────────────────────────────── */
+
+const loadCommandMenu = () => import('./CommandMenu');
+const CommandDialog = lazy(() => loadCommandMenu().then((m) => ({ default: m.CommandDialog })));
+
+/** The shortcuts, and the menu itself once it has been asked for. */
 export function CommandMenu({ posts }: { posts: Post[] }) {
   const open = useStore((s) => s.commandOpen);
   const setOpen = useStore((s) => s.setCommandOpen);
-  const canWrite = useCanWrite();
-  const { navigate } = useRouter();
-  const [query, setQuery] = useState('');
+  const [wanted, setWanted] = useState(false);
+  if (open && !wanted) setWanted(true);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -267,154 +258,11 @@ export function CommandMenu({ posts }: { posts: Post[] }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [setOpen]);
 
-  const writers = useMemo(() => {
-    const seen = new Map<string, Post['author']>();
-    for (const p of posts) seen.set(p.author.username, p.author);
-    return [...seen.values()];
-  }, [posts]);
-
-  // Desks, each a shortcut into the archive already filtered to it.
-  const desks = useMemo(() => facetsOf(posts).desks, [posts]);
-
-  const run = (fn: () => void) => {
-    setOpen(false);
-    fn();
-  };
-
-  const item =
-    'flex cursor-default items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-ink-2 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-ink-3';
-
-  return (
-    <Command.Dialog
-      open={open}
-      onOpenChange={setOpen}
-      label="Search 3Z0"
-      loop
-      overlayClassName="fixed inset-0 z-50 bg-black/55"
-      contentClassName="fixed left-1/2 top-[12vh] z-50 w-[min(640px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-pop)] outline-none"
-    >
-      <div className="flex items-center gap-3 border-b border-line px-4">
-        <Search className="size-4 text-ink-3" />
-        <Command.Input
-          placeholder="Search files, writers, actions…"
-          value={query}
-          onValueChange={setQuery}
-          className="h-14 w-full bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-3"
-        />
-        <Kbd>Esc</Kbd>
-      </div>
-      <Command.List className="thin-scroll max-h-[min(460px,60dvh)] overflow-y-auto p-2">
-        <Command.Empty className="px-3 py-10 text-center text-sm text-ink-3">No file, writer or action matches that.</Command.Empty>
-        <Command.Group heading="Files">
-          {posts.map((p) => (
-            <Command.Item
-              key={p.slug}
-              value={`${p.title} ${p.category} ${p.author.displayName} ${p.tags.join(' ')} ${fileOf(p).id}`}
-              onSelect={() => run(() => navigate(paths.post(p.slug)))}
-              className={item}
-            >
-              <FileText />
-              <span className="min-w-0 flex-1 truncate text-ink">{p.title}</span>
-              <span className="hidden shrink-0 font-mono text-[11px] uppercase tracking-wide text-ink-3 sm:inline">
-                {fileOf(p).id}
-              </span>
-            </Command.Item>
-          ))}
-        </Command.Group>
-        <Command.Group heading="Writers">
-          {writers.map((u) => (
-            <Command.Item
-              key={u.username}
-              value={`writer ${u.displayName} ${u.username}`}
-              onSelect={() => run(() => navigate(paths.profile(u.username)))}
-              className={item}
-            >
-              <Avatar user={u} size={20} />
-              <span className="text-ink">{u.displayName}</span>
-              <span className="font-mono text-xs text-ink-3">@{u.username}</span>
-            </Command.Item>
-          ))}
-        </Command.Group>
-        <Command.Group heading="Desks">
-          {desks.map((d) => (
-            <Command.Item
-              key={d.name}
-              value={`desk ${d.name} ${deskOf(d.name).code} browse filter`}
-              onSelect={() => run(() => navigate(paths.articles({ category: d.name })))}
-              className={item}
-            >
-              <span className="w-7 shrink-0 font-mono text-[10.5px] tracking-[0.1em] text-signal">{deskOf(d.name).code}</span>
-              <span className="text-ink">{d.name}</span>
-              <span className="ml-auto font-mono text-xs text-ink-3">
-                {d.count} {pluralize(d.count, 'article')}
-              </span>
-            </Command.Item>
-          ))}
-        </Command.Group>
-        <Command.Group heading="Actions">
-          <Command.Item
-            value="write post contribute apply author"
-            onSelect={() => run(() => goWrite(canWrite, navigate))}
-            className={item}
-          >
-            <PenLine /> {writingLabel(canWrite)}
-          </Command.Item>
-          <Command.Item value="all articles blog archive index files browse filter" onSelect={() => run(() => navigate(paths.articles()))} className={item}>
-            <FileText /> Blog
-          </Command.Item>
-          <Command.Item value="about 3z0 disclosure policy" onSelect={() => run(() => navigate(paths.about()))} className={item}>
-            <Info /> About
-          </Command.Item>
-          <Command.Item value="contact message write contribute" onSelect={() => run(() => navigate(paths.contact()))} className={item}>
-            <Mail /> Contact
-          </Command.Item>
-          <Command.Item value="research method lab" onSelect={() => run(() => navigate(paths.section('research')))} className={item}>
-            <FlaskConical /> Research
-          </Command.Item>
-          <Command.Item value="home start top" onSelect={() => run(() => navigate(paths.home()))} className={item}>
-            <Home /> Back to the start
-          </Command.Item>
-          <Command.Item
-            value="copy link share url"
-            onSelect={() =>
-              run(() => {
-                navigator.clipboard?.writeText(window.location.href).then(
-                  () => toast.success('Link copied'),
-                  () => toast.error('Could not copy the link'),
-                );
-              })
-            }
-            className={item}
-          >
-            <Link2 /> Copy link to this page
-          </Command.Item>
-        </Command.Group>
-      </Command.List>
-      <div className="flex items-center gap-4 border-t border-line px-4 py-2.5 text-xs text-ink-3">
-        <span className="items-center gap-1.5 max-sm:hidden sm:inline-flex">
-          <Kbd>↑</Kbd>
-          <Kbd>↓</Kbd> navigate
-        </span>
-        <span className="items-center gap-1.5 max-sm:hidden sm:inline-flex">
-          <Kbd>
-            <CornerDownLeft className="inline size-3" />
-          </Kbd>{' '}
-          open
-        </span>
-        <button
-          type="button"
-          onClick={() => run(() => navigate(paths.search(query.trim() || undefined)))}
-          className="inline-flex items-center gap-1.5 transition-colors duration-150 hover:text-ink"
-        >
-          See all results
-          <CornerDownLeft className="size-3.5" aria-hidden="true" />
-        </button>
-        <span className="ml-auto items-center gap-1.5 max-sm:hidden sm:inline-flex">
-          <Kbd>/</Kbd> anywhere
-        </span>
-      </div>
-    </Command.Dialog>
-  );
+  return wanted ? (
+    <Suspense fallback={null}>
+      <CommandDialog posts={posts} />
+    </Suspense>
+  ) : null;
 }
 
 /* ─── Footer ───────────────────────────────────────────────────────────
@@ -464,7 +312,7 @@ export function Footer() {
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-signal">End of index</p>
             <h2 className="display mt-4 max-w-[16ch] text-[clamp(2.5rem,5.2vw,4.2rem)] leading-[1.03] text-ink">
-              {canWrite ? 'Found something? Write it up.' : 'Want to write for 3Z0?'}
+              {canWrite ? 'Found something? Write it up.' : `Want to write for ${SITE_NAME}?`}
             </h2>
             <p className="mt-4 max-w-[48ch] text-[16px] leading-relaxed text-ink-2">
               {canWrite
@@ -483,7 +331,7 @@ export function Footer() {
         <div className="flex flex-col gap-4 border-t border-line py-6 text-[13px] text-ink-3 sm:flex-row sm:items-center">
           <div ref={markRef} className="flex items-center gap-2.5">
             {seen ? <LogoMark draw className="size-5 text-brand-bright" /> : <span className="size-5" aria-hidden="true" />}
-            <span className="font-semibold tracking-tight text-ink">{settings?.siteName || '3Z0'}</span>
+            <span className="font-semibold tracking-tight text-ink">{settings?.siteName || SITE_NAME}</span>
             <span>© {new Date().getFullYear()}</span>
             <span className="hidden font-mono text-[10.5px] uppercase tracking-[0.16em] lg:inline">· {settings?.siteTagline || 'Think beyond the surface'}</span>
           </div>
@@ -538,7 +386,7 @@ export function Footer() {
             </button>
             <span
               className="inline-flex items-center gap-2"
-              title={source === 'live' ? 'Posts come from the 3Z0 API.' : 'The 3Z0 server isn’t reachable, so these are built-in demo posts.'}
+              title={source === 'live' ? undefined : 'The server isn’t reachable, so these are built-in demo posts.'}
             >
               <span className={clsx('size-1.5 rounded-full', source === 'live' ? 'bg-signal' : 'bg-ink-3')} aria-hidden="true" />
               {source === 'live' ? 'Live posts' : 'Demo posts'}
@@ -550,4 +398,3 @@ export function Footer() {
   );
 }
 
-export { USERS };

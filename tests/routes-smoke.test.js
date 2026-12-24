@@ -133,8 +133,10 @@ describe('Route smoke (public)', () => {
         ['/security'],
         ['/guidelines'],
         ['/notifications'],
-        ['/styling/navbar.html'],
-        ['/styling/footer.html']
+        ['/dmca'],
+        ['/cookies'],
+        ['/contributor'],
+        ['/contributor/new'],
     ];
     it.each(htmlPages)('GET %s returns HTML', async (path) => {
         const res = await request(app).get(path);

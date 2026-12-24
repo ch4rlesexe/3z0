@@ -48,21 +48,21 @@ export function getSessionStart(): number {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-/** A fresh sign-in starts a new absolute window. */
-export function resetSessionStart() {
+/**
+ * Every completed sign-in calls this. Without it the limits below would judge the
+ * new session by the previous one's start and last activity, and end it at once.
+ */
+export function beginSession(remember: boolean) {
   const now = String(Date.now());
   lsSet(SESSION_START_KEY, now);
   lsSet(LAST_ACTIVITY_KEY, now);
+  if (remember) lsSet(REMEMBER_ME_KEY, '1');
+  else lsRemove(REMEMBER_ME_KEY);
 }
 
 /** A session restored on load that has no recorded start (signed in elsewhere): start counting now. */
 export function ensureSessionStart() {
-  if (!getSessionStart()) resetSessionStart();
-}
-
-export function setRememberMeFlag(on: boolean) {
-  if (on) lsSet(REMEMBER_ME_KEY, '1');
-  else lsRemove(REMEMBER_ME_KEY);
+  if (!getSessionStart()) beginSession(isRememberMeFlag());
 }
 
 export function isRememberMeFlag(): boolean {
@@ -75,25 +75,6 @@ export function clearSessionState() {
   lsRemove(REMEMBER_ME_KEY);
   lsRemove(LAST_ACTIVITY_KEY);
   useWarningDismissal.getState().clear();
-}
-
-/**
- * OAuth sign-ins come back with ?login=success: a new, non-remember session.
- * Runs once at startup, before the router reads the URL, and strips the flag.
- */
-export function consumeOAuthLanding(): boolean {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('login') !== 'success') return false;
-    resetSessionStart();
-    setRememberMeFlag(false);
-    params.delete('login');
-    const qs = params.toString();
-    window.history.replaceState(window.history.state, '', window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /* ─── Warning banner dismissal ─────────────────────────────────────── */

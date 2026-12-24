@@ -108,7 +108,8 @@ describe('2FA API', () => {
         const res = await request(app)
             .post('/api/2fa/setup')
             .set('Cookie', authCookie)
-            .set('X-Requested-With', 'XMLHttpRequest');
+            .set('X-Requested-With', 'XMLHttpRequest')
+            .send({ password });
 
         expect(res.status).toBe(200);
         expect(res.body.secret).toBeTruthy();

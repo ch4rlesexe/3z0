@@ -45,13 +45,14 @@ import {
   fetchCommentPage,
   removeComment,
   updateComment,
+  type CommentState,
   voteOnComment,
   type CommentSort,
   type PostComment,
 } from '../lib/api-post';
 import { requireAuth } from '../lib/auth';
 import { useStore } from '../lib/store';
-import { ME } from '../lib/mock';
+import { ME } from '../lib/demo-me';
 import { pluralize, timeAgo } from '../lib/format';
 import { Link, paths } from '../lib/router';
 import { RichText, extractMentions } from '../lib/richtext';
@@ -151,12 +152,13 @@ function addLocal(s: ListState, c: PostComment): ListState {
   return { ...s, byId, local, kids: { ...s.kids, [c.parentId]: [...(s.kids[c.parentId] ?? []), c.id] } };
 }
 
-function renameLocal(s: ListState, from: string, to: string): ListState {
+/** Swap the placeholder for the saved comment: its real id, and whether it is public yet. */
+function settleLocal(s: ListState, from: string, { id: to, ...state }: CommentState & { id: string }): ListState {
   const c = s.byId[from];
   if (!c || !to || from === to) return s;
   const swap = (ids: string[]) => ids.map((x) => (x === from ? to : x));
   const { [from]: _old, ...rest } = s.byId;
-  const byId = { ...rest, [to]: { ...c, id: to } };
+  const byId = { ...rest, [to]: { ...c, ...state, id: to } };
   const kids = c.parentId ? { ...s.kids, [c.parentId]: swap(s.kids[c.parentId] ?? []) } : s.kids;
   return { ...s, byId, kids, pinned: swap(s.pinned), local: swap(s.local) };
 }
@@ -679,9 +681,10 @@ export function Comments({ post, onLockedChange }: { post: Post; onLockedChange?
     }
     const mentions = extractMentions(content);
     (parentId ? createReply(parentId, content, mentions) : createComment(post.id, content, mentions))
-      .then((realId) => {
-        setList((s) => renameLocal(s, tmp, realId));
-        toast.success(parentId ? 'Reply posted' : 'Comment posted');
+      .then((saved) => {
+        setList((s) => settleLocal(s, tmp, saved));
+        if (saved.hidden || saved.pending) toast(parentId ? 'Your reply is waiting for review' : 'Your comment is waiting for review');
+        else toast.success(parentId ? 'Reply posted' : 'Comment posted');
         void refreshWindow();
       })
       .catch((e: unknown) => {
@@ -759,9 +762,9 @@ export function Comments({ post, onLockedChange }: { post: Post; onLockedChange?
     }
     try {
       const r = await updateComment(c.id, content);
-      // The server re-approves an edited comment unless the word filter (or a moderator) hides it.
-      patch(c.id, { body: content, edited: true, hidden: r.isHidden, pending: false });
-      if (r.isHidden) toast.warning(r.message || 'Your comment was updated but is hidden for review.');
+      patch(c.id, { body: content, edited: true, hidden: r.hidden, pending: r.pending });
+      if (r.hidden) toast.warning(r.message || 'Your comment was updated but is hidden for review.');
+      else if (r.pending) toast('Comment updated. It is waiting for review.');
       else toast.success('Comment updated');
       return true;
     } catch (e) {

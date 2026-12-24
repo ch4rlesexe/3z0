@@ -9,6 +9,7 @@
  */
 import { ApiError, enc, fetchSession, getJson, normMe, num, send, sendForm, str, uploadUrl, type Raw } from './api';
 import { isClientRoute } from './router';
+import { beginSession } from './session-timeout';
 import type { Author } from './types';
 
 /* ─── Public config (captcha + OAuth providers) ─────────────────────── */
@@ -79,13 +80,19 @@ export function oauthStartUrl(base: string, next: string | null): string {
 
 export type SignInFailure = {
   ok: false;
-  reason: '2fa' | 'captcha' | 'limited' | 'blocked' | 'credentials' | 'network' | 'error';
+  reason: '2fa' | 'captcha' | 'limited' | 'blocked' | 'unverified' | 'credentials' | 'network' | 'error';
   message: string;
   /** Seconds until another attempt is allowed (429). */
   retryAfter?: number;
   /** 2FA: a code was sent and the server rejected it. */
   codeRejected?: boolean;
 };
+
+/** Ask for a new verification link. The answer is the same for every address. */
+export async function resendVerification(email: string): Promise<string> {
+  const d = await send<Raw>('POST', '/api/auth/resend-verification', { email });
+  return str(d.message);
+}
 
 export type SignInResult = { ok: true; user: Author } | SignInFailure;
 
@@ -110,13 +117,14 @@ function signInFailure(e: unknown, sentCode: boolean): SignInFailure {
     const retryAfter = num(data.retryAfter) || undefined;
     return { ok: false, reason: 'limited', message: e.message || 'Too many attempts. Try again later.', retryAfter };
   }
+  if (data.emailNotVerified) return { ok: false, reason: 'unverified', message: e.message };
   if (e.status === 403) return { ok: false, reason: 'blocked', message: e.message };
   if (e.status >= 500) return { ok: false, reason: 'error', message: 'The server had a problem signing you in. Try again in a moment.' };
   if (Array.isArray(data.errors)) return { ok: false, reason: 'credentials', message: 'Enter a valid email address and your password.' };
   return {
     ok: false,
     reason: 'credentials',
-    message: 'That email and password don’t match an account. If you just signed up, verify your email first.',
+    message: 'That email and password don’t match an account.',
   };
 }
 
@@ -137,6 +145,7 @@ export async function signIn(input: {
       ...(input.captchaToken ? { 'cf-turnstile-response': input.captchaToken } : {}),
     });
     const user = (await fetchSession()) ?? (d.user ? normMe({ ...d.user, rememberMe: input.rememberMe }) : null);
+    beginSession(input.rememberMe);
     if (!user) return { ok: false, reason: 'error', message: 'You are signed in, but your account could not be loaded. Refresh the page.' };
     return { ok: true, user };
   } catch (e) {
@@ -147,6 +156,7 @@ export async function signIn(input: {
 /** Finish a Google/GitHub sign-in on an account with 2FA (after /login?oauth_mfa=1). */
 export async function completeOAuthMfa(code: string): Promise<{ redirect: string }> {
   const d = await send<Raw>('POST', '/api/auth/oauth/complete-mfa', { two_factor_code: code.trim() });
+  beginSession(false);
   return { redirect: safeRedirect(str(d.redirect)) };
 }
 
@@ -164,6 +174,10 @@ export function loginErrorMessage(code: string, provider: string | null): string
       return `${name === 'social' ? 'Social' : name} sign-in isn’t set up on this site. Sign in with your email and password.`;
     case 'oauth_requires_password_mfa':
       return 'Your account has two-factor authentication. Sign in with your email and password, then enter your code.';
+    case 'oauth_state':
+      return `That ${name === 'social' ? '' : `${name} `}sign-in took too long or was started somewhere else. Try again from this page.`;
+    case 'signup_closed':
+      return `No account here uses that ${name === 'social' ? 'login' : `${name} account`}, and new accounts are not being accepted right now.`;
     case 'account_banned':
       return 'This account has been banned. Contact support if you think this is a mistake.';
     case 'account_inactive':
@@ -320,8 +334,12 @@ export async function saveSocialLinks(links: Record<string, string>, customLinks
   await send('PUT', '/api/users/social-links', { social_links: { ...links, custom_links } });
 }
 
-export async function requestEmailChange(newEmail: string): Promise<{ message: string; pendingEmail: string }> {
-  const d = await send<Raw>('POST', '/api/users/email-change/request', { new_email: newEmail });
+/** The new address gets a code once the change is confirmed with the password or a code sent to the current address. */
+export async function requestEmailChange(
+  newEmail: string,
+  proof: { password: string } | { code: string },
+): Promise<{ message: string; pendingEmail: string }> {
+  const d = await send<Raw>('POST', '/api/users/email-change/request', { new_email: newEmail, ...proof });
   return { message: str(d.message), pendingEmail: str(d.pending_email) || newEmail };
 }
 
@@ -332,6 +350,41 @@ export async function confirmEmailChange(newEmail: string, code: string): Promis
 
 export async function changePassword(current: string, next: string): Promise<void> {
   await send('PUT', '/api/users/change-password', { current_password: current, new_password: next });
+}
+
+/* ─── Signed-in devices ─────────────────────────────────────────────── */
+
+export interface Device {
+  id: string;
+  current: boolean;
+  /** "Chrome on Windows" */
+  device: string;
+  /** "Password", "Google", "GitHub", or "" when it isn't known. */
+  method: string;
+  ip: string;
+  createdAt: string;
+  lastSeenAt: string;
+}
+
+export async function loadDevices(): Promise<Device[]> {
+  const d = await getJson<{ sessions?: Raw[] }>('/api/auth/sessions', 10_000);
+  return (d.sessions ?? []).map((s) => ({
+    id: str(s.id),
+    current: !!s.current,
+    device: str(s.device),
+    method: str(s.method),
+    ip: str(s.ip),
+    createdAt: str(s.createdAt),
+    lastSeenAt: str(s.lastSeenAt),
+  }));
+}
+
+export async function signOutDevice(id: string): Promise<void> {
+  await send('DELETE', `/api/auth/sessions/${enc(id)}`);
+}
+
+export async function signOutOtherDevices(): Promise<void> {
+  await send('POST', '/api/auth/sessions/revoke-others');
 }
 
 /* ─── Two-factor ────────────────────────────────────────────────────── */
@@ -354,16 +407,6 @@ export async function twoFactorRequirement(): Promise<{ requireAll: boolean; req
   } catch {
     return { requireAll: false, requireAdmins: false };
   }
-}
-
-export async function startTwoFactorSetup(): Promise<{ secret: string; otpauthUrl: string; qrDataUrl: string }> {
-  const d = await send<Raw>('POST', '/api/2fa/setup');
-  return { secret: str(d.secret), otpauthUrl: str(d.otpauthUrl), qrDataUrl: str(d.qrDataUrl) };
-}
-
-export async function verifyTwoFactorSetup(code: string): Promise<string[]> {
-  const d = await send<Raw>('POST', '/api/2fa/verify-setup', { code });
-  return Array.isArray(d.backupCodes) ? d.backupCodes.map(String) : [];
 }
 
 export async function disableTwoFactor(password: string, code: string): Promise<void> {

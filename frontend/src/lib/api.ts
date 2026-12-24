@@ -6,7 +6,7 @@
  * Writes follow the server's own rules, which I verified against a running
  * instance:
  *   - a session CSRF token from GET /api/csrf goes in `X-CSRF-Token`
- *     (the legacy `X-Requested-With` header is sent too, as the main site does)
+ *     (`X-Requested-With` is sent too; the server checks it on every write)
  *   - the httpOnly `authToken` cookie carries the login; cookies are scoped by
  *     host, not port, so a session from the main site carries over here
  *   - a POST without the CSRF headers is refused with 403
@@ -56,6 +56,17 @@ export function serverMessage(data: Raw | undefined): string {
   return '';
 }
 
+/** Pages the server keeps open during maintenance, so staff can sign in. */
+const OPEN_IN_MAINTENANCE = ['/login', '/forgot-password', '/reset-password'];
+
+/**
+ * Maintenance mode was switched on while this tab was open. Reload once, to get
+ * the server's maintenance page instead of a site full of failed requests.
+ */
+function leaveForMaintenance(data: Raw) {
+  if (data.maintenance === true && !OPEN_IN_MAINTENANCE.includes(window.location.pathname)) window.location.reload();
+}
+
 export async function getJson<T>(url: string, timeoutMs = 3500): Promise<T> {
   let res: Response;
   try {
@@ -68,6 +79,7 @@ export async function getJson<T>(url: string, timeoutMs = 3500): Promise<T> {
     throw new ApiError('Could not reach the server', 0);
   }
   const data = (await res.json().catch(() => ({}))) as Raw;
+  leaveForMaintenance(data);
   if (!res.ok) throw new ApiError(serverMessage(data) || `Request failed (${res.status})`, res.status, data);
   const type = res.headers.get('content-type') || '';
   if (!type.includes('application/json')) throw new ApiError(`Not JSON: ${url}`, res.status);
@@ -76,6 +88,8 @@ export async function getJson<T>(url: string, timeoutMs = 3500): Promise<T> {
 
 /** Demo data is a design-time aid. The built site always talks to the real API. */
 export const DEMO_ALLOWED = import.meta.env.DEV;
+/* Every use of the demo data sits behind `import.meta.env.DEV`, so the built site does not contain it. */
+const NO_DEMO = 'The server could not be reached.';
 
 export function detectSource(): Promise<DataSource> {
   if (!DEMO_ALLOWED) source = 'live';
@@ -288,6 +302,7 @@ function emptyReactions(): ReactionCounts {
 
 const isReactionType = (v: unknown): v is ReactionType => REACTIONS.some((r) => r.type === v);
 
+/** A post from a list or from the detail route. Lists come without the body: `hasBody` tells them apart. */
 export function normPost(r: Raw): Post {
   const slug = str(r.slug) || str(r.id);
   const contentHtml = sanitize(str(r.content_html) || str(r.content));
@@ -300,10 +315,11 @@ export function normPost(r: Raw): Post {
     title: decodeEntities(str(r.title, 'Untitled')),
     excerpt: decodeEntities(str(r.excerpt) || contentHtml.replace(/<[^>]+>/g, ' ').trim().slice(0, 180)),
     contentHtml,
+    hasBody: r.content != null || r.content_html != null,
     category: str(r.category, 'General'),
     tags: normTags(r.tags),
     publishedAt: str(r.published_at) || str(r.created_at) || new Date().toISOString(),
-    readMinutes: readMinutesFromHtml(contentHtml),
+    readMinutes: num(r.read_minutes) || readMinutesFromHtml(contentHtml),
     views: num(r.view_count),
     reactions,
     commentCount: num(r.comment_count),
@@ -399,6 +415,7 @@ export async function getPosts(): Promise<Loaded<Post[]>> {
       if (!DEMO_ALLOWED) throw e;
     }
   }
+  if (!import.meta.env.DEV) throw new ApiError(NO_DEMO, 0);
   return { data: POSTS, source: 'demo' };
 }
 
@@ -458,6 +475,7 @@ export async function getPost(slug: string): Promise<Loaded<Post | null>> {
       if (!DEMO_ALLOWED) throw e;
     }
   }
+  if (!import.meta.env.DEV) throw new ApiError(NO_DEMO, 0);
   return { data: POSTS.find((p) => p.slug === slug) ?? null, source: 'demo' };
 }
 
@@ -470,6 +488,7 @@ export async function getComments(post: Post): Promise<Loaded<Comment[]>> {
       if (!DEMO_ALLOWED) throw e;
     }
   }
+  if (!import.meta.env.DEV) throw new ApiError(NO_DEMO, 0);
   return { data: mockComments(post), source: 'demo' };
 }
 
@@ -500,6 +519,7 @@ export async function getProfile(username: string): Promise<Loaded<{ user: Autho
       if (!DEMO_ALLOWED) throw e;
     }
   }
+  if (!import.meta.env.DEV) throw new ApiError(NO_DEMO, 0);
   const user = USERS[username];
   if (!user) return { data: null, source: 'demo' };
   return { data: { user, posts: POSTS.filter((p) => p.author.username === username) }, source: 'demo' };
@@ -514,42 +534,6 @@ export async function fetchSession(): Promise<Author | null> {
     return normMe(d.user);
   } catch {
     return null;
-  }
-}
-
-export type LoginResult =
-  | { ok: true; user: Author }
-  | { ok: false; reason: 'credentials' | '2fa' | 'captcha' | 'limited' | 'error'; message: string };
-
-export async function login(email: string, password: string, code?: string, captchaToken?: string): Promise<LoginResult> {
-  try {
-    const d = await send<{ user: Raw }>('POST', '/api/auth/login', {
-      email,
-      password,
-      ...(code ? { two_factor_code: code } : {}),
-      ...(captchaToken ? { 'cf-turnstile-response': captchaToken } : {}),
-    });
-    return { ok: true, user: (await fetchSession()) ?? normMe(d.user) };
-  } catch (e) {
-    if (!(e instanceof ApiError)) return { ok: false, reason: 'error', message: 'Something went wrong. Try again.' };
-    const data = e.data ?? {};
-    if (data.twoFactorRequired) {
-      return {
-        ok: false,
-        reason: '2fa',
-        message: code ? 'That code didn’t work. Try the next one.' : 'Enter the 6-digit code from your authenticator app.',
-      };
-    }
-    if (data.captchaError) {
-      return {
-        ok: false,
-        reason: 'captcha',
-        message: e.message || 'Captcha verification failed. Complete the check and try again.',
-      };
-    }
-    if (e.status === 429) return { ok: false, reason: 'limited', message: e.message };
-    if (e.status === 0) return { ok: false, reason: 'error', message: e.message };
-    return { ok: false, reason: 'credentials', message: e.message || 'Invalid credentials' };
   }
 }
 
@@ -606,19 +590,11 @@ export async function changePassword(current_password: string, new_password: str
   return send('PUT', '/api/users/change-password', { current_password, new_password });
 }
 
-export async function requestEmailChange(email: string): Promise<{ message?: string }> {
-  return send('POST', '/api/users/email-change/request', { new_email: email });
-}
-
-export async function confirmEmailChange(email: string, code: string): Promise<{ message?: string }> {
-  return send('POST', '/api/users/email-change/confirm', { new_email: email, code });
-}
-
 export async function redeemContributorCode(code: string): Promise<{ message?: string }> {
   return send('POST', '/api/users/redeem-contributor-code', { code });
 }
 
-export async function requestAccountCode(action: 'disable' | 'delete'): Promise<{ message?: string }> {
+export async function requestAccountCode(action: 'disable' | 'delete' | 'email' | 'two_factor'): Promise<{ message?: string }> {
   return send('POST', '/api/users/request-account-confirm', { action });
 }
 
@@ -654,8 +630,8 @@ export async function twoFactorStatus(): Promise<{ enabled: boolean; backupCodes
   return getJson('/api/2fa/status');
 }
 
-export async function startTwoFactor(): Promise<{ secret: string; qrDataUrl: string }> {
-  return send('POST', '/api/2fa/setup', {});
+export async function startTwoFactor(proof: { password: string } | { code: string }): Promise<{ secret: string; qrDataUrl: string }> {
+  return send('POST', '/api/2fa/setup', proof);
 }
 
 export async function confirmTwoFactor(code: string): Promise<{ message?: string; backupCodes?: string[] }> {

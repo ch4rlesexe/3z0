@@ -1,3 +1,7 @@
 # Vite build output is written with LF; keep git from converting it on Windows
 # checkouts so a rebuild doesn't show every asset as modified.
 public/app-shell/** -text
+
+# The build copies this file's line endings into public/app-shell/index.html, so a
+# build on Windows and one on Linux only match when it is LF everywhere.
+frontend/index.html text eol=lf

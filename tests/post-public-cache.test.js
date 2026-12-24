@@ -43,3 +43,32 @@ describe('post-public-cache', () => {
         expect(after).toBeGreaterThanOrEqual(before + 1);
     });
 });
+
+describe('invalidation without Redis', () => {
+    afterEach(() => jest.useRealTimers());
+
+    test('an invalidated entry never comes back while its TTL is still running', async () => {
+        jest.useFakeTimers();
+        const { invalidatePostPublic, getPostVersion } = require('../lib/post-public-cache');
+        const postId = 987654;
+        const readDetail = async (load) => (await getOrLoad(
+            detailCacheKey(postId, await getPostVersion(postId)), 120, load
+        )).value;
+        const readList = async (load) => (await getOrLoad(
+            listCacheKey('comeback', await getListVersion()), 120, load
+        )).value;
+
+        expect(await readDetail(async () => 'published')).toBe('published');
+        expect(await readList(async () => ['published'])).toEqual(['published']);
+
+        await invalidatePostPublic(postId, { slug: 'comeback' });
+        expect(await readDetail(async () => 'draft')).toBe('draft');
+
+        // The version used to be forgotten after 5 s, which exposed the first entry again.
+        for (const seconds of [6, 30, 60]) {
+            jest.advanceTimersByTime(seconds * 1000);
+            expect(await readDetail(async () => 'draft')).toBe('draft');
+            expect(await readList(async () => [])).toEqual([]);
+        }
+    });
+});

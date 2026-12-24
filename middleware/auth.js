@@ -69,6 +69,8 @@ function _isTwoFactorRequiredFor(user) {
  */
 const TFA_ALLOWLIST_PREFIXES = [
     '/api/2fa/',
+    // The emailed code that starts enrollment for accounts without a password (Google, GitHub).
+    '/api/users/request-account-confirm',
     '/api/auth/logout',
     '/api/auth/me',
     '/api/config/',
@@ -80,6 +82,7 @@ function _isTwoFactorAllowlisted(req) {
 }
 
 const { tokenVersionOk } = require('../lib/token-version');
+const { isSessionActive } = require('../lib/auth-session');
 
 /** @deprecated Use attachAdminContext from lib/permissions */
 async function attachEffectiveAdmin(user) {
@@ -103,7 +106,7 @@ const authenticateToken = async (req, res, next) => {
             return res.status(401).json({ message: 'User not found' });
         }
 
-        if (!tokenVersionOk(user, decoded)) {
+        if (!tokenVersionOk(user, decoded) || !(await isSessionActive(decoded, req))) {
             return res.status(401).json({ message: 'Session expired. Please log in again.' });
         }
 
@@ -128,6 +131,7 @@ const authenticateToken = async (req, res, next) => {
 
         // Preserve remember-me claim from JWT (not a DB column)
         user.rm = !!decoded.rm;
+        user.sid = decoded.sid || null;
         req.user = user;
         next();
     } catch (error) {
@@ -285,9 +289,10 @@ const optionalAuth = async (req, res, next) => {
             // Verify token and fetch user (pin algorithm)
             const decoded = jwt.verify(token, process.env.JWT_SECRET, JWT_VERIFY_OPTIONS);
             const user = await getAuthUser(decoded.userId, decoded.tv);
-            if (user && tokenVersionOk(user, decoded) && !isAccountInactive(user)) {
+            if (user && tokenVersionOk(user, decoded) && !isAccountInactive(user) && await isSessionActive(decoded, req)) {
                 await attachEffectiveAdmin(user);
                 user.rm = !!decoded.rm;
+                user.sid = decoded.sid || null;
                 req.user = user;
             }
         } catch (error) {

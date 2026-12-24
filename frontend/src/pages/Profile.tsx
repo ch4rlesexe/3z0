@@ -9,7 +9,8 @@ import { useStore } from '../lib/store';
 import { Link, paths, useRouter } from '../lib/router';
 import { goWrite, useCanWrite, writingLabel } from '../lib/writing';
 import { useFollow } from '../lib/hooks';
-import { ME, USERS } from '../lib/mock';
+import { ME } from '../lib/demo-me';
+import { USERS } from '../lib/mock';
 import { fullDate, pluralize, timeAgo } from '../lib/format';
 import { hashString, mulberry32 } from '../lib/rng';
 import { Avatar, CoverArt, FadeImg } from '../components/Art';
@@ -47,7 +48,7 @@ const WALL_LINES = [
 
 function seedWall(username: string): WallMsg[] {
   const r = mulberry32(hashString(username) ^ 0x9e3779b9);
-  const people = Object.values(USERS).filter((u) => u.username !== username);
+  const people = Object.values(import.meta.env.DEV ? USERS : {}).filter((u) => u.username !== username);
   return Array.from({ length: 3 }, (_, i) => ({
     id: `w${i}`,
     author: people[Math.floor(r() * people.length)]!,

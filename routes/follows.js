@@ -541,6 +541,7 @@ router.get('/feed', followReadLimiter, authenticateToken, async (req, res) => {
             JOIN users u2 ON wm.user_id = u2.id
             JOIN follows f ON f.following_id = u.id
             WHERE f.follower_id = ?
+              AND wm.is_hidden = FALSE
               AND wm.deleted_by_user_at IS NULL
               AND wm.deleted_by_moderator_at IS NULL${mutedFilterSql('u.id', req.user.id)}
             

@@ -21,6 +21,9 @@ const { sanitize, sanitizeText } = require('../lib/sanitize');
 const { getDbDriver } = require('../config/database');
 const { logUserActivity } = require('../utils/activityLogger');
 const { mutedFilterSql } = require('../lib/user-mutes');
+const { requireNumericParams } = require('../lib/param-guards');
+
+requireNumericParams(router, ['id']);
 
 const notificationReadLimiter = createLimiter({
     prefix: 'rte-notifications-read',

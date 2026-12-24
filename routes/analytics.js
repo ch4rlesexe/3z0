@@ -14,6 +14,7 @@
 
 const express = require('express');
 const { createLimiter } = require('../lib/rate-limit');
+const { requireNumericParams } = require('../lib/param-guards');
 const { createIpLimiter, createAnalyticsIngestIpLimiter, methodRateLimit } = require('../lib/route-rate-limits');
 const { silentAnalyticsIngestHandler } = require('../lib/analytics-ingest');
 const { getRedisClient } = require('../config/redis');
@@ -27,6 +28,7 @@ const {
 const { enqueuePageView, enqueueEvent, enqueueSearchQuery } = require('../lib/analytics-queue');
 
 const router = express.Router();
+requireNumericParams(router, ['userId']);
 
 router.use(methodRateLimit(
     createIpLimiter('rte-analytics-public-read', 45, 180),

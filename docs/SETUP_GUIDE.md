@@ -98,6 +98,23 @@ Then sign in and open the admin UI at **`ADMIN_BASE_PATH`** (default **`/admin`*
 
 Staff capabilities come from **roles and permissions** (`user_roles` → `role_permissions` → `permissions`), checked with **`requirePermission`** in code. The **`users.is_admin`** column is only for bootstrap/setup detection; grant access by assigning roles in the admin UI. See **`docs/PERMISSIONS_AND_ROLES.md`**.
 
+## Google and GitHub sign-in (optional)
+
+Each button appears once its two values are in `.env` and the server has been restarted. Replace `https://example.com` with your **`BASE_URL`**; the address must match exactly, including `https` and `www`.
+
+**Google** — [console.cloud.google.com](https://console.cloud.google.com/) → APIs & Services → Credentials → Create credentials → OAuth client ID → Web application:
+
+- Authorized redirect URI: `https://example.com/api/auth/google/callback`
+- Put the client ID and secret in **`GOOGLE_CLIENT_ID`** and **`GOOGLE_CLIENT_SECRET`**
+- On the consent screen, publish the app. While it is in testing, only the test users you list can sign in
+
+**GitHub** — Settings → Developer settings → OAuth Apps → New OAuth App:
+
+- Authorization callback URL: `https://example.com/api/auth/github/callback`
+- Put the client ID and a generated secret in **`GITHUB_CLIENT_ID`** and **`GITHUB_CLIENT_SECRET`**
+
+For local work, make a second client or app with `http://localhost:3000` instead.
+
 ## Production: uploads folder permissions
 
 The app writes user images (avatars, banners, post media) to **`uploads/`** at the project root. If this directory is missing or not writable by the process user, uploads fail with permission errors (often HTTP 500 from Sharp/Multer).
@@ -140,8 +157,9 @@ The server logs a startup warning if **`uploads/`** is not writable. Fix permiss
 | `config/` | Database, Redis, email, Passport |
 | `lib/` | Shared logic, caches, helpers |
 | `routes/` | REST API handlers |
-| `public/` | Static site + admin UI (public pages use clean URLs) |
-| `views/` | EJS SSR for `/blogs/:slug` |
+| `frontend/` | The site and staff panel (Vite + React) |
+| `public/` | The built frontend (`app-shell/`) and images |
+| `content/documents/` | Legal and policy texts |
 | `docs/` | Security, architecture, scaling guides |
 | `scripts/init-database.js` | Schema bootstrap (branches on driver) |
 | `env.example` | Environment template |

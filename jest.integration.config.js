@@ -30,10 +30,10 @@ module.exports = {
         'cookie-secure\\.test\\.js$',
         'profile-stats\\.test\\.js$',
         'post-aggregates\\.test\\.js$',
-        'asset-version\\.test\\.js$',
         'token-version\\.test\\.js$',
         'site-themes\\.test\\.js$',
         'slugify-title\\.test\\.js$',
-        'remember-me-session\\.test\\.js$',
+        'content-dos\\.test\\.js$',
+        'reader-shell\\.test\\.js$',
     ],
 };

@@ -14,6 +14,7 @@ import { isClientRoute, Link, paths, useAdminBase, useRouter, type Route } from 
 import { useStore } from '../../lib/store';
 import { useCanWrite } from '../../lib/writing';
 import { Avatar } from '../Art';
+import { SIGNUP_OPEN } from '../../lib/site';
 
 const PRIVATE_ROUTES = new Set<Route['name']>(['account', 'contributor', 'notifications', 'admin']);
 
@@ -29,12 +30,16 @@ export function useSignOut() {
     try {
       await logout();
     } catch (e) {
-      if (e instanceof ApiError && e.status === 0) {
+      // 401: the session had already ended. Anything else leaves it open, so don't claim otherwise.
+      if (!(e instanceof ApiError && e.status === 401)) {
         setMe(prev);
-        toast.error('Couldn’t reach the server to end your session. Check your connection and try again.');
+        toast.error(
+          e instanceof ApiError && e.status !== 0
+            ? 'You’re still signed in: the server couldn’t end your session. Try again.'
+            : 'You’re still signed in: the server can’t be reached. Check your connection and try again.',
+        );
         return;
       }
-      // 401: the session had already ended.
     }
     clearSessionState();
     useUnread.getState().reset();
@@ -81,12 +86,14 @@ export function AccountMenu() {
         >
           Sign in
         </button>
-        <Link
-          to={paths.signup()}
-          className="pressable hidden h-9 items-center rounded-full bg-ink px-3.5 text-sm font-medium text-bg sm:inline-flex"
-        >
-          Sign up
-        </Link>
+        {SIGNUP_OPEN && (
+          <Link
+            to={paths.signup()}
+            className="pressable hidden h-9 shrink-0 items-center whitespace-nowrap rounded-full bg-ink px-3.5 text-sm font-medium text-bg sm:inline-flex"
+          >
+            Sign up
+          </Link>
+        )}
       </div>
     );
   }

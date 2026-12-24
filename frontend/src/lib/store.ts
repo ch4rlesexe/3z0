@@ -139,7 +139,7 @@ export const useStore = create<State>()(
       votes: {},
       setVote: (commentId, v) => set({ votes: { ...get().votes, [commentId]: v } }),
 
-      notifications: mockNotifications(),
+      notifications: import.meta.env.DEV ? mockNotifications() : [],
       setNotifications: (notifications) => set({ notifications }),
       markAllRead: () => set({ notifications: get().notifications.map((n) => ({ ...n, read: true })) }),
       markRead: (id) =>

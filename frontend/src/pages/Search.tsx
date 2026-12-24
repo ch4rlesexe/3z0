@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowRight, BadgeCheck, Search as SearchIcon, SearchX, UserRound, X } from 'lucide-react';
 import clsx from 'clsx';
+import { SITE_NAME } from '../lib/site';
 import type { Author, Post } from '../lib/types';
 import { MIN_PEOPLE_QUERY, searchPeople, searchPosts } from '../lib/api-site';
 import { ApiError } from '../lib/api';
@@ -52,10 +53,10 @@ interface Results {
 /* Demo mode (no API): search the sample data with the same rules. */
 function demoResults(q: string): Results {
   const n = q.toLowerCase();
-  const posts = POSTS.filter((p) => [p.title, p.excerpt, p.category, ...p.tags].some((s) => s.toLowerCase().includes(n)));
+  const posts = (import.meta.env.DEV ? POSTS : []).filter((p) => [p.title, p.excerpt, p.category, ...p.tags].some((s) => s.toLowerCase().includes(n)));
   const people =
     q.length >= MIN_PEOPLE_QUERY
-      ? Object.values(USERS).filter((u) => u.username.toLowerCase().includes(n) || u.displayName.toLowerCase().includes(n))
+      ? Object.values(import.meta.env.DEV ? USERS : {}).filter((u) => u.username.toLowerCase().includes(n) || u.displayName.toLowerCase().includes(n))
       : [];
   return { q, posts, total: posts.length, hasNext: false, page: 1, postsError: false, people, peopleLimit: PAGE, peopleError: false, peopleNeedsSignIn: false };
 }
@@ -174,7 +175,7 @@ export function SearchPage() {
   }, [draft, urlQ, commit]);
 
   useEffect(() => {
-    document.title = urlQ ? `“${urlQ}” · Search · 3Z0` : 'Search · 3Z0';
+    document.title = urlQ ? `“${urlQ}” · Search · ${SITE_NAME}` : `Search · ${SITE_NAME}`;
   }, [urlQ]);
 
   // One fetch per query, for every tab.
@@ -486,7 +487,7 @@ export function SearchPage() {
   return (
     <div className="mx-auto max-w-5xl px-5 pb-24 pt-10 sm:px-6 sm:pt-16">
       <Eyebrow>Search</Eyebrow>
-      <h1 className="display mt-4 text-[clamp(2.5rem,6vw,4.2rem)] leading-[1.02] text-ink">Search 3Z0</h1>
+      <h1 className="display mt-4 text-[clamp(2.5rem,6vw,4.2rem)] leading-[1.02] text-ink">Search {SITE_NAME}</h1>
 
       <form role="search" onSubmit={onSubmit} className="mt-8">
         <label

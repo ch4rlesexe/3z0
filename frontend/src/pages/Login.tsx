@@ -17,6 +17,7 @@ import { useStore } from '../lib/store';
 import { Button, Notice, Spinner } from '../ui/kit';
 import { AuthPanel, AuthShell, inlineLink } from '../components/account/AuthShell';
 import { LoginForm, TwoFactorCodeField } from '../components/account/LoginForm';
+import { SIGNUP_OPEN, SITE_NAME } from '../lib/site';
 
 type Note = { tone: 'success' | 'danger' | 'brand'; text: string };
 
@@ -153,12 +154,14 @@ export function LoginPage() {
     <AuthShell
       title="Sign in."
       lede={
-        <>
-          New to 3Z0?{' '}
-          <Link to={paths.signup()} className={inlineLink}>
-            Create an account
-          </Link>
-        </>
+        SIGNUP_OPEN ? (
+          <>
+            New to {SITE_NAME}?{' '}
+            <Link to={paths.signup()} className={inlineLink}>
+              Create an account
+            </Link>
+          </>
+        ) : undefined
       }
     >
       {initial.notes.length > 0 && (

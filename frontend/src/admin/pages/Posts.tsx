@@ -56,7 +56,6 @@ import {
   loadStaffPost,
   PDF_MAX_BYTES,
   removeCoauthor,
-  restoreRevision,
   saveStaffPost,
   setCommentsLocked as setCommentsLockedApi,
   setDisabled,
@@ -69,10 +68,13 @@ import {
   type GrammarMatch,
   type GrammarResult,
   type PostStatus,
+  type RestorableContent,
   type RevisionDetail,
   type RevisionSummary,
 } from '../../lib/api-editor';
+import { DraftKeptLine, DraftRestoredNotice } from '../../components/editor/DraftStatus';
 import { QuillEditor, type QuillEditorHandle } from '../../components/editor/QuillEditor';
+import { useDraftBackup } from '../../lib/draft-backup';
 import { CategoryPicker } from '../../components/editor/CategoryPicker';
 import { TagInput } from '../../components/editor/TagInput';
 import { FeaturedImageField, type CoverState } from '../../components/editor/FeaturedImageField';
@@ -87,6 +89,9 @@ const STATUS_FILTERS = [
   { value: 'archived', label: 'Archived' },
 ];
 const STATUS_OPTIONS = STATUS_FILTERS.slice(1);
+
+/** Only what was taken down can be put back; a draft that never was is published from the editor. */
+const canEnable = (p: AdminPost) => p.staffDisabled || p.status === 'archived';
 
 interface PostsResponse {
   posts: AdminPost[];
@@ -211,12 +216,14 @@ export default function PostsPage() {
   };
 
   const toggleDisabled = async (p: AdminPost) => {
-    const disabling = p.status === 'published';
+    const disabling = !canEnable(p);
     setBusy(`dis${p.id}`);
     try {
-      await setDisabled(p.id, disabling);
-      toast.success(`Post ${disabling ? 'disabled' : 'enabled'} successfully.`);
-      patchRow(p.id, { status: disabling ? 'archived' : 'published' });
+      const status = await setDisabled(p.id, disabling);
+      toast.success(
+        disabling ? 'Post disabled.' : status === 'published' ? 'Post enabled. It’s public again.' : `Post enabled. It’s ${status} again, not public.`,
+      );
+      patchRow(p.id, { status, staffDisabled: disabling });
     } catch (e) {
       toast.error(errMsg(e, 'Failed to change the post.'));
     } finally {
@@ -395,16 +402,16 @@ export default function PostsPage() {
                         {p.featured ? 'Unfeature' : 'Feature'}
                       </Button>
                     )}
-                    {canPublish && (
+                    {canPublish && (published || p.status === 'scheduled' || canEnable(p)) && (
                       <Button
                         size="sm"
                         variant="ghost"
-                        icon={published ? <Ban className="size-3.5" /> : <Check className="size-3.5" />}
+                        icon={canEnable(p) ? <Check className="size-3.5" /> : <Ban className="size-3.5" />}
                         busy={busy === `dis${p.id}`}
                         disabled={!!busy && busy !== `dis${p.id}`}
                         onClick={() => toggleDisabled(p)}
                       >
-                        {published ? 'Disable' : 'Enable'}
+                        {canEnable(p) ? 'Enable' : 'Disable'}
                       </Button>
                     )}
                     {canDelete && (
@@ -472,6 +479,7 @@ function PostEditor({
   onClose: () => void;
   onChanged: () => void;
 }) {
+  const confirm = useConfirm();
   const [id, setId] = useState<string | null>(initialId);
   const canSave = id ? canEdit || canCreate : canCreate || canEdit;
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -498,13 +506,14 @@ function PostEditor({
 
   const categories = useAsync(() => getEditorCategories(), []);
 
-  const loadContent = (raw: string) => {
+  const loadContent = (raw: string, then?: () => void) => {
     pendingContent.current = raw;
     let tries = 0;
     const tick = () => {
       if (editorRef.current?.quill()) {
         editorRef.current.load(pendingContent.current);
         pendingContent.current = null;
+        then?.();
         return;
       }
       if (++tries < 50) window.setTimeout(tick, 60);
@@ -525,11 +534,65 @@ function PostEditor({
     setCover(p.featuredImage ? { kind: 'existing', url: p.featuredImage } : { kind: 'none' });
     setAuthorName(p.authorName);
     setAuthorId(p.authorId);
-    loadContent(p.content);
+    loadContent(p.content, () => setShown({ id: p.id }));
+  };
+
+  const applyText = (r: RestorableContent) => {
+    setTitle(r.title);
+    setExcerpt(r.excerpt);
+    setCats(r.categories);
+    setTags(r.tags);
+    setSource(null);
+    loadContent(r.content);
+  };
+  const applyRevision = (r: RestorableContent) => applyText({ ...r, title: decode(r.title), excerpt: decode(r.excerpt) });
+
+  /* HTML source mode: non-null replaces the visual editor with the raw HTML.
+     Quill stays mounted (hidden) so switching back just reloads it. */
+  const [source, setSource] = useState<string | null>(null);
+  const sourceStart = useRef('');
+  // Raw HTML from the source box is sanitised before it reaches the editor.
+  const cleanSource = (html: string) => DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
+
+  /** Set once the form shows the post as saved, so unsaved text can come back on top. */
+  const [shown, setShown] = useState<{ id: string } | null>(null);
+  const draft = useDraftBackup({
+    scope: 'staff',
+    read: () => {
+      const editor = editorRef.current;
+      if (!editor?.quill()) return null;
+      const content = source != null && source !== sourceStart.current ? cleanSource(source) : JSON.stringify(editor.getDelta());
+      return { title, content, excerpt, categories: cats, tags };
+    },
+    apply: applyText,
+  });
+  const { begin: beginDraft, touch: touchDraft } = draft;
+  // In this order: showing a post is not an edit.
+  useEffect(touchDraft, [touchDraft, title, excerpt, cats, tags, source]);
+  useEffect(() => {
+    if (shown) beginDraft(shown.id);
+  }, [shown, beginDraft]);
+
+  const close = async () => {
+    if (saving) return;
+    if (draft.isDirty() || cover.kind === 'file' || cover.kind === 'removed') {
+      const { ok } = await confirm({
+        title: 'Close without saving?',
+        body: id ? 'Your changes to this post will be lost.' : 'This post has not been saved and will be deleted.',
+        confirmLabel: 'Discard',
+        tone: 'danger',
+      });
+      if (!ok) return;
+      draft.forget();
+    }
+    onClose();
   };
 
   useEffect(() => {
-    if (!initialId) return;
+    if (!initialId) {
+      loadContent('', () => setShown({ id: '' }));
+      return;
+    }
     let alive = true;
     loadStaffPost(initialId)
       .then((p) => {
@@ -621,12 +684,10 @@ function PostEditor({
 
   /* Preview */
   const [preview, setPreview] = useState<string | null>(null);
-  /* HTML source mode: non-null replaces the visual editor with the raw HTML.
-     Quill stays mounted (hidden) so switching back just reloads it. */
-  const [source, setSource] = useState<string | null>(null);
-  const showSource = () => setSource(editorRef.current?.getHtml() ?? '');
-  // Raw HTML from the source box is sanitised before it reaches the editor.
-  const cleanSource = (html: string) => DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
+  const showSource = () => {
+    sourceStart.current = editorRef.current?.getHtml() ?? '';
+    setSource(sourceStart.current);
+  };
   const showVisual = () => {
     if (source != null) editorRef.current?.load(cleanSource(source));
     setSource(null);
@@ -679,6 +740,7 @@ function PostEditor({
       const targetId = result.postId || id || '';
       const wasNew = !id;
       if (targetId) setId(targetId);
+      draft.saved(targetId);
       if (targetId && commentsLocked !== originalLocked) {
         try {
           await setCommentsLockedApi(targetId, commentsLocked, true);
@@ -711,14 +773,15 @@ function PostEditor({
       <Modal
         open
         onOpenChange={(o) => {
-          if (!o && !saving) onClose();
+          if (!o) void close();
         }}
         size="xl"
         title={id ? 'Edit post' : 'Create new post'}
         description={id && authorName ? `By @${decode(authorName)}` : undefined}
         footer={
           <>
-            <Button variant="ghost" onClick={onClose} disabled={saving}>
+            <DraftKeptLine draft={draft} />
+            <Button variant="ghost" onClick={() => void close()} disabled={saving}>
               Cancel
             </Button>
             <Button
@@ -752,6 +815,7 @@ function PostEditor({
         ) : (
           <form id="admin-post-form" onSubmit={save} className="space-y-6">
             {!canSave && <Notice>You can read this post, but saving it needs the posts.create or posts.edit permission.</Notice>}
+            <DraftRestoredNotice draft={draft} isNew={!id} disabled={dis} />
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
               <div className="min-w-0 space-y-4">
                 <TextField ref={titleRef} label="Title" required value={title} onChange={(e) => setTitle(e.target.value)} disabled={dis} placeholder="Enter post title" />
@@ -765,7 +829,7 @@ function PostEditor({
                     </Button>
                   </div>
                   <div className={source != null ? 'hidden' : undefined}>
-                    <QuillEditor ref={editorRef} labelledBy="admin-post-content-label" uploadImage={uploadContentImage} disabled={dis} placeholder="Write the post…" />
+                    <QuillEditor ref={editorRef} labelledBy="admin-post-content-label" onChange={draft.touch} uploadImage={uploadContentImage} disabled={dis} placeholder="Write the post…" />
                   </div>
                   {source != null && (
                     <div>
@@ -897,8 +961,9 @@ function PostEditor({
                   <Revisions
                     postId={id}
                     disabled={dis}
-                    onRestore={(p) => {
-                      applyPost(p);
+                    onRestore={(r) => {
+                      applyRevision(r);
+                      draft.touch();
                       toast.success('Revision restored into the editor. Save to keep it.');
                     }}
                   />
@@ -1151,12 +1216,11 @@ function revisionActivity(r: RevisionSummary): string | null {
   }
 }
 
-function Revisions({ postId, disabled, onRestore }: { postId: string; disabled?: boolean; onRestore: (p: EditorPost) => void }) {
+function Revisions({ postId, disabled, onRestore }: { postId: string; disabled?: boolean; onRestore: (r: RestorableContent) => void }) {
   const confirm = useConfirm();
   const [list, setList] = useState<RevisionSummary[] | null>(null);
   const [detail, setDetail] = useState<RevisionDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  const [restoring, setRestoring] = useState(false);
 
   const load = () => {
     getRevisions(postId)
@@ -1183,21 +1247,12 @@ function Revisions({ postId, disabled, onRestore }: { postId: string; disabled?:
     if (!detail) return;
     const r = await confirm({
       title: 'Restore this revision?',
-      body: 'Its title, content and settings are loaded into the editor. Nothing changes on the site until you save.',
+      body: 'Its title, content, excerpt, categories and tags are loaded into the editor, replacing what is there now. The cover image, status and publish date stay as they are. Nothing changes on the site until you save.',
       confirmLabel: 'Restore',
     });
     if (!r.ok) return;
-    setRestoring(true);
-    try {
-      const res = await restoreRevision(postId, detail.id);
-      onRestore(res.post);
-      setDetail(null);
-      load();
-    } catch (e) {
-      toast.error(errMsg(e, 'Could not restore that revision.'));
-    } finally {
-      setRestoring(false);
-    }
+    onRestore(detail.restorable);
+    setDetail(null);
   };
 
   const detailActivity = detail ? revisionActivity(detail) : null;
@@ -1255,7 +1310,7 @@ function Revisions({ postId, disabled, onRestore }: { postId: string; disabled?:
                 Close
               </Button>
               {!disabled && !detailIsCoauthor && (
-                <Button busy={restoring} onClick={restore}>
+                <Button onClick={restore}>
                   Restore the version before this save
                 </Button>
               )}
@@ -1282,10 +1337,10 @@ function Revisions({ postId, disabled, onRestore }: { postId: string; disabled?:
                 {detail.category ? decode(detail.category) : '—'}
               </p>
             )}
-            {detail.excerpt && (
+            {detail.restorable.excerpt && (
               <p>
                 <span className="text-ink-3">Excerpt: </span>
-                {decode(detail.excerpt)}
+                {decode(detail.restorable.excerpt)}
               </p>
             )}
           </div>

@@ -5,9 +5,10 @@ const pool = require('./database');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { coerceDisplayParts, pickVerifiedOAuthEmail } = require('../lib/oauth-sso');
+const { OAuthStateStore } = require('../lib/oauth-state-store');
+const { isSignupOpen } = require('../lib/site-settings');
 const { ensureDefaultUserRole } = require('../lib/ensure-default-user-role');
-const { isAccountInactive } = require('../lib/account-status');
-const { userIsArchived } = require('../lib/user-archive');
+const { isAccountInactive, isBanActive, isArchived } = require('../lib/account-status');
 
 function oauthCallbackURL(provider) {
     const path = `/api/auth/${provider}/callback`;
@@ -48,14 +49,14 @@ async function findOrCreateOAuthUser(profile, provider, done) {
     const { displayName, firstName, lastName } = coerceDisplayParts(profile);
 
     const providerIdColumn = provider === 'google' ? 'google_id' : 'github_id';
-    const safeUserColumns = 'id, username, email, first_name, last_name, display_name, profile_picture, avatar, bio, is_admin, is_verified, is_banned, is_deactivated, is_archived, account_status, google_id, github_id, created_at';
+    const safeUserColumns = 'id, username, email, first_name, last_name, display_name, profile_picture, avatar, bio, is_admin, is_verified, is_banned, is_deactivated, is_archived, account_status, ban_expires_at, deactivation_expires_at, google_id, github_id, created_at';
 
     function rejectInactiveOAuth(row, done) {
         if (!isAccountInactive(row)) return false;
         let code = 'account_deactivated';
-        if (row.is_banned || row.account_status === 'banned' || row.account_status === 'temporarily_banned') {
+        if (isBanActive(row)) {
             code = 'account_banned';
-        } else if (userIsArchived(row) || row.account_status === 'archived') {
+        } else if (isArchived(row)) {
             code = 'account_inactive';
         }
         done(null, false, { code });
@@ -96,6 +97,10 @@ async function findOrCreateOAuthUser(profile, provider, done) {
             if (rejectInactiveOAuth(existingByEmail[0], done)) return;
             // Never auto-link OAuth to an existing password account by email alone.
             return done(null, false, { code: 'oauth_email_account_exists' });
+        }
+
+        if (!(await isSignupOpen())) {
+            return done(null, false, { code: 'signup_closed' });
         }
 
         let usernameBase = `${provider}_${pid.replace(/[^a-zA-Z0-9]/g, '').slice(0, 22)}`;
@@ -165,6 +170,7 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
             clientID: process.env.GOOGLE_CLIENT_ID,
             clientSecret: process.env.GOOGLE_CLIENT_SECRET,
             callbackURL: oauthCallbackURL('google'),
+            store: new OAuthStateStore('google'),
             proxy: true,
         },
         verifyGoogle
@@ -177,6 +183,7 @@ if (process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET) {
             clientID: process.env.GITHUB_CLIENT_ID,
             clientSecret: process.env.GITHUB_CLIENT_SECRET,
             callbackURL: oauthCallbackURL('github'),
+            store: new OAuthStateStore('github'),
             proxy: true,
             scope: ['user:email'],
         },
@@ -191,7 +198,7 @@ passport.serializeUser((user, done) => {
 passport.deserializeUser(async (id, done) => {
     try {
         const [rows] = await pool.execute(
-            'SELECT id, username, email, first_name, last_name, display_name, profile_picture, bio, is_admin, is_verified, is_banned, is_deactivated, is_archived, account_status, google_id, github_id, created_at FROM users WHERE id = ?',
+            'SELECT id, username, email, first_name, last_name, display_name, profile_picture, bio, is_admin, is_verified, is_banned, is_deactivated, is_archived, account_status, ban_expires_at, deactivation_expires_at, google_id, github_id, created_at FROM users WHERE id = ?',
             [id]
         );
         if (rows.length === 0) return done(null, false);

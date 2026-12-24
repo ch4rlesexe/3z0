@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { CheckCircle2, Inbox, KeyRound, Mail, MessagesSquare, PenLine, Send } from 'lucide-react';
 import { toast } from 'sonner';
+import { SITE_NAME } from '../lib/site';
 import { ApiError, getContactCategories, type ContactCategory, type ContactField } from '../lib/api';
 import { getPublicSettings, retryAfterOf, sendContactRequest, serverErrors, type ContactReceipt } from '../lib/api-site';
 import { Link, paths, useRouter } from '../lib/router';
@@ -246,7 +247,7 @@ export function Contact() {
   const header = contributor ? (
     <>
       <Eyebrow>Contributor applications</Eyebrow>
-      <h1 className="display mt-4 text-[clamp(2.6rem,6vw,4.6rem)] leading-[1] text-ink">Apply to write with 3Z0.</h1>
+      <h1 className="display mt-4 text-[clamp(2.6rem,6vw,4.6rem)] leading-[1] text-ink">Apply to write with {SITE_NAME}.</h1>
       <p className="mt-5 max-w-[52ch] text-[16px] leading-relaxed text-ink-2">
         Tell us what you’d like to contribute. Staff review every application and reply in your ticket thread.
       </p>

@@ -18,8 +18,7 @@
  *
  * Monolith reduction: keep thin route handlers here; extract reusable logic to lib/*
  * (see existing lib/admin-terminal-rbac, admin-mfa-disable, post-counts, analytics-cache).
- * Client admin UI is split under public/admin/admin-common.js, admin-utils.js, admin-*.js
- * — legacy public/admin/admin.js is not wired to HTML pages.
+ * The staff panel that calls these is frontend/src/admin.
  */
 
 const express = require('express');
@@ -41,15 +40,19 @@ const {
     generateEmailChangeCode,
     verifyEmailChangeCode,
     ensureAdminMfaDisableColumns,
+    mfaDisableHeldUntil,
     clearAdminMfaDisablePending,
 } = require('../lib/admin-mfa-disable');
 const { clearUserTotp } = require('./two-factor');
 const { logStaffAction } = require('../utils/activityLogger');
 const { POST_COUNT_JOINS, POST_COUNT_SELECT } = require('../lib/post-aggregates');
+const { toListPosts } = require('../lib/post-list');
 const { invalidateUserSessions, bumpAndInvalidateUserSessions } = require('../lib/session-invalidate');
+const { maskEmail, sendSecurityAlert } = require('../lib/security-alerts');
 const {
     commentCountsOnPost,
     adjustPostCommentCount,
+    syncPostCommentCount,
     syncPostCountsForPosts,
 } = require('../lib/post-counts');
 const {
@@ -80,14 +83,21 @@ const {
 const { sanitizeSocialLinksInput, parseSocialLinksField } = require('../lib/social-links');
 const { normalizeUploadPath, normalizeUsername, isSafeUsername } = require('../lib/user-lookup');
 const { userHasPermission } = require('../lib/permissions');
+const { withTransaction } = require('../lib/db-transaction');
+const { isTruthyFlag } = require('../lib/account-status');
 const { executeAdminCommand } = require('../lib/admin-terminal-commands');
 const { logPunishmentHistory } = require('../lib/log-punishment-history');
 const { sha256Hex } = require('../lib/sha256-hex');
+const { notifyCommentsApproved } = require('../lib/comment-notifications');
+const { applyBan, liftBan, syncAccountStatus } = require('../lib/account-restrictions');
+const { parseIdList, requireNumericParams } = require('../lib/param-guards');
 const {
     PRIVILEGED_PERMISSIONS,
     PROTECTED_ROLE_NAMES,
     ensureCanActOnUser,
     ensureCanAssignRole,
+    ensureCanGrantRole,
+    permissionsBeyondRequester,
     isUserPrivileged,
 } = require('../lib/admin-moderation-guards');
 const {
@@ -104,6 +114,7 @@ const {
 } = require('../lib/site-themes');
 
 const router = express.Router();
+requireNumericParams(router, ['id', 'roleId']);
 
 router.use(methodRateLimit(
     createIpLimiter('rte-admin-read', 90, 350),
@@ -676,7 +687,7 @@ router.get('/posts', requirePermission('posts.view'), adminHeavyReadLimiter, asy
         const totalPosts = countResult[0].total;
         const totalPages = Math.ceil(totalPosts / limit);
         const featuredIdSet = new Set(featuredIds);
-        const postsWithFeaturedFlag = posts.map((post) => ({
+        const postsWithFeaturedFlag = toListPosts(posts).map((post) => ({
             ...post,
             is_featured: featuredIdSet.has(Number(post.id))
         }));
@@ -706,52 +717,50 @@ router.patch('/posts/:id/featured', requirePermission('posts.edit'), adminModera
     }
     const featured = !!req.body?.featured;
 
-    const conn = await pool.getConnection();
     try {
-        await conn.beginTransaction();
+        const nextIds = await withTransaction(async (conn) => {
+            const [postRows] = await conn.execute('SELECT id FROM posts WHERE id = ?', [postId]);
+            if (!postRows.length) return null;
 
-        const [postRows] = await conn.execute('SELECT id FROM posts WHERE id = ?', [postId]);
-        if (!postRows || postRows.length === 0) {
-            await conn.rollback();
+            const lockSql = isPostgres()
+                ? "SELECT id, value FROM site_settings WHERE key = 'featured_post_ids' LIMIT 1 FOR UPDATE"
+                : "SELECT id, value FROM site_settings WHERE `key` = 'featured_post_ids' LIMIT 1 FOR UPDATE";
+            const [settingRows] = await conn.execute(lockSql);
+
+            let featuredIds = [];
+            if (settingRows[0] && settingRows[0].value) {
+                try {
+                    const parsed = JSON.parse(settingRows[0].value);
+                    if (Array.isArray(parsed)) {
+                        featuredIds = parsed.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
+                    }
+                } catch (_) { /* ignore bad JSON */ }
+            }
+
+            const set = new Set(featuredIds);
+            if (featured) set.add(postId);
+            else set.delete(postId);
+            const ids = Array.from(set).slice(0, 50);
+            const serialized = JSON.stringify(ids);
+
+            if (settingRows[0]) {
+                await conn.execute('UPDATE site_settings SET value = ? WHERE id = ?', [serialized, settingRows[0].id]);
+            } else if (isPostgres()) {
+                await conn.execute(
+                    'INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
+                    ['featured_post_ids', serialized]
+                );
+            } else {
+                await conn.execute(
+                    'INSERT INTO site_settings (`key`, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
+                    ['featured_post_ids', serialized]
+                );
+            }
+            return ids;
+        });
+        if (!nextIds) {
             return res.status(404).json({ message: 'Post not found' });
         }
-
-        const lockSql = isPostgres()
-            ? "SELECT id, value FROM site_settings WHERE key = 'featured_post_ids' LIMIT 1 FOR UPDATE"
-            : "SELECT id, value FROM site_settings WHERE `key` = 'featured_post_ids' LIMIT 1 FOR UPDATE";
-        const [settingRows] = await conn.execute(lockSql);
-
-        let featuredIds = [];
-        if (settingRows && settingRows[0] && settingRows[0].value) {
-            try {
-                const parsed = JSON.parse(settingRows[0].value);
-                if (Array.isArray(parsed)) {
-                    featuredIds = parsed.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
-                }
-            } catch (_) { /* ignore bad JSON */ }
-        }
-
-        const set = new Set(featuredIds);
-        if (featured) set.add(postId);
-        else set.delete(postId);
-        const nextIds = Array.from(set).slice(0, 50);
-        const serialized = JSON.stringify(nextIds);
-
-        if (settingRows && settingRows[0]) {
-            await conn.execute('UPDATE site_settings SET value = ? WHERE id = ?', [serialized, settingRows[0].id]);
-        } else if (isPostgres()) {
-            await conn.execute(
-                'INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
-                ['featured_post_ids', serialized]
-            );
-        } else {
-            await conn.execute(
-                'INSERT INTO site_settings (`key`, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
-                ['featured_post_ids', serialized]
-            );
-        }
-
-        await conn.commit();
 
         try {
             await bumpListVersion();
@@ -761,11 +770,8 @@ router.patch('/posts/:id/featured', requirePermission('posts.edit'), adminModera
 
         res.json({ success: true, featured: featured && nextIds.includes(postId), featured_post_ids: nextIds });
     } catch (error) {
-        try { await conn.rollback(); } catch (_) { /* ignore */ }
         console.error('Toggle featured post error:', error);
         res.status(500).json({ message: 'Server error' });
-    } finally {
-        conn.release();
     }
 });
 
@@ -1210,7 +1216,7 @@ router.put('/comments/:id/approve', requirePermission('comments.approve'), [
 
         // Get comment details for logging
         const [comments] = await pool.execute(
-            'SELECT user_id, post_id FROM comments WHERE id = ?',
+            'SELECT user_id, post_id, is_approved FROM comments WHERE id = ?',
             [id]
         );
 
@@ -1224,6 +1230,10 @@ router.put('/comments/:id/approve', requirePermission('comments.approve'), [
             'UPDATE comments SET is_approved = ? WHERE id = ?',
             [toDbFlag(isApproved), id]
         );
+        await syncPostCommentCount(comments[0].post_id);
+        if (isApproved && !isTruthyFlag(comments[0].is_approved)) {
+            await notifyCommentsApproved([id]);
+        }
         // Drop the cached public thread so the change shows at once.
         void invalidatePostPublic(comments[0].post_id, {}).catch(() => {});
 
@@ -1428,11 +1438,12 @@ router.patch('/users/:id/deactivate', authenticateToken, requirePermission('user
         await pool.execute(`
             UPDATE users 
             SET is_deactivated = ?,
-                account_status = 'deactivated',
                 deactivated_at = NOW(), 
-                deactivation_reason = ?
+                deactivation_reason = ?,
+                deactivation_expires_at = NULL
             WHERE id = ?
         `, [toDbFlag(true), reason || 'Account deactivated by admin', id]);
+        await syncAccountStatus(id);
         await bumpAndInvalidateUserSessions(id);
 
         // Log staff action for user deactivation
@@ -1457,11 +1468,12 @@ router.patch('/users/:id/reactivate', authenticateToken, requirePermission('user
         await pool.execute(`
             UPDATE users 
             SET is_deactivated = ?,
-                account_status = 'active',
                 deactivated_at = NULL, 
-                deactivation_reason = NULL
+                deactivation_reason = NULL,
+                deactivation_expires_at = NULL
             WHERE id = ?
         `, [toDbFlag(false), id]);
+        await syncAccountStatus(id);
         invalidateUserSessions(id);
 
         // Log staff action for user reactivation
@@ -1619,17 +1631,29 @@ router.put('/users/:id', authenticateToken, requirePermission('users.manage'), a
 
         // Get current user state for comparison
         const [currentUser] = await pool.execute(
-            'SELECT is_banned, is_deactivated FROM users WHERE id = ?',
+            'SELECT username, email, is_banned, is_deactivated, ban_reason, ban_expires_at FROM users WHERE id = ?',
             [id]
         );
+        if (!currentUser.length) {
+            return res.status(404).json({ message: 'User not found' });
+        }
 
-        const wasBanned = currentUser[0]?.is_banned || false;
-        const wasDeactivated = currentUser[0]?.is_deactivated || false;
+        const wasBanned = isTruthyFlag(currentUser[0].is_banned);
+        const wasDeactivated = isTruthyFlag(currentUser[0].is_deactivated);
 
-        // Calculate ban expiration
+        // `status` is what the form shows; `is_banned` is the older field. Either may ask.
+        const banRequested = status === 'banned' || status === 'temp_banned' || isTruthyFlag(is_banned);
+        const unbanRequested = !banRequested && (status === 'active' || is_banned === false);
+
         let banExpiresAt = null;
-        if (is_banned && ban_duration_hours) {
+        if (banRequested && ban_duration_hours) {
             banExpiresAt = new Date(Date.now() + (ban_duration_hours * 60 * 60 * 1000));
+        } else if (banRequested && status !== 'banned' && wasBanned) {
+            // Saving other fields of a temporarily banned user keeps the end date.
+            banExpiresAt = currentUser[0].ban_expires_at;
+        }
+        if (status === 'temp_banned' && !banExpiresAt) {
+            return res.status(400).json({ message: 'A temporary ban needs a duration in hours.' });
         }
 
         // Calculate deactivation expiration
@@ -1637,6 +1661,8 @@ router.put('/users/:id', authenticateToken, requirePermission('users.manage'), a
         if (is_deactivated && ban_duration_hours) {
             deactivationExpiresAt = new Date(Date.now() + (ban_duration_hours * 60 * 60 * 1000));
         }
+
+        const emailChanged = !!safeEmail && safeEmail !== String(currentUser[0].email || '').toLowerCase();
 
         // Update user information
         await pool.execute(`
@@ -1648,34 +1674,47 @@ router.put('/users/:id', authenticateToken, requirePermission('users.manage'), a
                 display_name = COALESCE(?, display_name),
                 bio = COALESCE(?, bio),
                 social_links = COALESCE(?, social_links),
-                is_banned = COALESCE(?, is_banned),
-                ban_reason = COALESCE(?, ban_reason),
-                ban_expires_at = COALESCE(?, ban_expires_at),
                 is_deactivated = COALESCE(?, is_deactivated),
                 deactivation_reason = COALESCE(?, deactivation_reason),
                 deactivation_expires_at = COALESCE(?, deactivation_expires_at),
                 is_verified = COALESCE(?, is_verified),
+                staff_email_changed_at = COALESCE(?, staff_email_changed_at),
                 updated_at = NOW()
             WHERE id = ?
         `, [
             safeUsername, safeEmail, safeFirstName, safeLastName, safeDisplayName, safeBio,
             mergedSocialLinksJson,
-            is_banned !== undefined ? toDbFlag(is_banned) : null, safeBanReason, banExpiresAt,
             is_deactivated !== undefined ? toDbFlag(is_deactivated) : null, safeDeactivationReason, deactivationExpiresAt,
             is_verified !== undefined ? toDbFlag(is_verified) : null,
+            emailChanged ? new Date() : null,
             id
         ]);
 
-        // Log punishment actions
-        if (is_banned === true && !wasBanned) {
-            const actionType = ban_duration_hours ? 'temp_ban' : 'ban';
-            await logPunishmentAction(id, req.user.id, actionType, safeBanReason, ban_duration_hours, {
-                ban_expires_at: banExpiresAt
+        if (emailChanged) {
+            void sendSecurityAlert('email_changed_by_staff', {
+                to: currentUser[0].email,
+                username: currentUser[0].username,
+                details: { 'New address': maskEmail(safeEmail) },
             });
-            await bumpAndInvalidateUserSessions(id);
-        } else if (is_banned === false && wasBanned) {
-            await logPunishmentAction(id, req.user.id, 'unban', 'User unbanned by admin', null);
-            invalidateUserSessions(id);
+        }
+
+        // Log punishment actions
+        if (banRequested) {
+            await applyBan(id, {
+                reason: safeBanReason != null ? safeBanReason : currentUser[0].ban_reason,
+                expiresAt: banExpiresAt
+            });
+            if (!wasBanned) {
+                const actionType = banExpiresAt ? 'temp_ban' : 'ban';
+                await logPunishmentAction(id, req.user.id, actionType, safeBanReason, ban_duration_hours, {
+                    ban_expires_at: banExpiresAt
+                });
+            }
+        } else if (unbanRequested) {
+            await liftBan(id);
+            if (wasBanned) {
+                await logPunishmentAction(id, req.user.id, 'unban', 'User unbanned by admin', null);
+            }
         }
 
         if (is_deactivated === true && !wasDeactivated) {
@@ -1689,14 +1728,7 @@ router.put('/users/:id', authenticateToken, requirePermission('users.manage'), a
             invalidateUserSessions(id);
         }
 
-        // Clear reasons/expirations if unbanned/reactivated
-        if (is_banned === false) {
-            await pool.execute('UPDATE users SET ban_reason = NULL, ban_expires_at = NULL WHERE id = ?', [id]);
-        } else if (status === 'banned') {
-            // Explicitly permanent ban
-            await pool.execute('UPDATE users SET ban_expires_at = NULL WHERE id = ?', [id]);
-        }
-        
+        // Clear reason and end date once reactivated
         if (is_deactivated === false) {
             await pool.execute('UPDATE users SET deactivation_reason = NULL, deactivation_expires_at = NULL WHERE id = ?', [id]);
         } else if (status === 'deactivated' && !ban_duration_hours) {
@@ -1704,24 +1736,7 @@ router.put('/users/:id', authenticateToken, requirePermission('users.manage'), a
             await pool.execute('UPDATE users SET deactivation_expires_at = NULL WHERE id = ?', [id]);
         }
 
-        if (status === 'active') {
-            await pool.execute("UPDATE users SET account_status = 'active' WHERE id = ?", [id]);
-        } else if (status === 'banned') {
-            await pool.execute("UPDATE users SET account_status = 'banned' WHERE id = ?", [id]);
-        } else if (status === 'temp_banned') {
-            await pool.execute("UPDATE users SET account_status = 'temporarily_banned' WHERE id = ?", [id]);
-        } else if (status === 'deactivated') {
-            await pool.execute("UPDATE users SET account_status = 'deactivated' WHERE id = ?", [id]);
-        } else if (is_banned === true) {
-            await pool.execute(
-                "UPDATE users SET account_status = ? WHERE id = ?",
-                [ban_duration_hours ? 'temporarily_banned' : 'banned', id]
-            );
-        } else if (is_deactivated === true) {
-            await pool.execute("UPDATE users SET account_status = 'deactivated' WHERE id = ?", [id]);
-        } else if (is_banned === false || is_deactivated === false) {
-            await pool.execute("UPDATE users SET account_status = 'active' WHERE id = ?", [id]);
-        }
+        await syncAccountStatus(id);
 
         // Log staff action for user update
         await logStaffAction(
@@ -1777,6 +1792,7 @@ router.post('/users/:id/reset-password', authenticateToken, requirePermission('u
             );
         }
         invalidateUserSessions(id);
+        void sendSecurityAlert('password_changed_by_staff', { to: users[0].email, username: users[0].username });
 
         await logStaffAction(
             req.user.id,
@@ -1902,7 +1918,7 @@ router.post('/users/:id/mfa-disable/request', authenticateToken, requirePermissi
         await ensureAdminMfaDisableColumns(pool, isPostgres());
 
         const [users] = await pool.execute(
-            'SELECT id, username, email, totp_enabled FROM users WHERE id = ?',
+            'SELECT id, username, email, totp_enabled, staff_email_changed_at FROM users WHERE id = ?',
             [targetId]
         );
         if (!users.length) {
@@ -1915,6 +1931,12 @@ router.post('/users/:id/mfa-disable/request', authenticateToken, requirePermissi
         const email = String(target.email || '').trim();
         if (!email) {
             return res.status(400).json({ message: 'User has no email address on file.' });
+        }
+        const heldUntil = mfaDisableHeldUntil(target.staff_email_changed_at);
+        if (heldUntil) {
+            return res.status(409).json({
+                message: `Staff changed this account's email address recently, so a code sent there would not prove the owner agrees. Try again after ${heldUntil.toISOString().slice(0, 16).replace('T', ' ')} UTC.`,
+            });
         }
 
         const code = generateEmailChangeCode();
@@ -2011,6 +2033,7 @@ router.post('/users/:id/mfa-disable/confirm', authenticateToken, requirePermissi
 
         await clearUserTotp(targetId);
         await clearAdminMfaDisablePending(pool, targetId);
+        void sendSecurityAlert('two_factor_disabled_by_staff', { userId: targetId });
 
         const { logSecurityEvent } = require('../lib/security-log');
         logSecurityEvent('mfa.admin_disabled', req, { targetUserId: targetId, staffId: req.user.id });
@@ -2182,7 +2205,10 @@ router.put('/roles/:id/permissions', authenticateToken, requireAdmin, requirePer
         }
 
         const { id } = req.params;
-        const { permissions } = req.body;
+        const permissionIds = parseIdList(req.body.permissions);
+        if (!permissionIds) {
+            return res.status(400).json({ message: 'Permissions must be a list of permission ids.' });
+        }
 
         // Check if role exists
         const [roles] = await pool.execute(
@@ -2194,10 +2220,24 @@ router.put('/roles/:id/permissions', authenticateToken, requireAdmin, requirePer
             return res.status(404).json({ message: 'Role not found' });
         }
 
+        let requestedNames = [];
+        if (permissionIds.length > 0) {
+            const placeholders = permissionIds.map(() => '?').join(',');
+            const [permRows] = await pool.execute(
+                `SELECT name FROM permissions WHERE id IN (${placeholders})`,
+                permissionIds
+            );
+            if (permRows.length !== permissionIds.length) {
+                return res.status(400).json({ message: 'One or more permissions do not exist.' });
+            }
+            requestedNames = permRows.map(r => r.name);
+        }
+
         // Privilege escalation guard:
         //   A non-superuser admin must not be able to (a) modify a privileged role's
-        //   permissions, or (b) add privileged permissions to ANY role. Otherwise
-        //   they could grant themselves super-admin via an edited low-priv role.
+        //   permissions, (b) add privileged permissions to ANY role, or (c) add any
+        //   permission they do not hold. Otherwise they could raise themselves, or
+        //   everyone, through an edited low-privilege role.
         const isSuper = await userHasPermission(req.user.id, 'admin.superuser');
 
         if (!isSuper) {
@@ -2223,37 +2263,36 @@ router.put('/roles/:id/permissions', authenticateToken, requireAdmin, requirePer
                 });
             }
 
-            let requestedNames = [];
-            if (Array.isArray(permissions) && permissions.length > 0) {
-                // Map incoming permission IDs to names so we can detect privileged grants.
-                const placeholders = permissions.map(() => '?').join(',');
-                const [permRows] = await pool.execute(
-                    `SELECT name FROM permissions WHERE id IN (${placeholders})`,
-                    permissions
-                );
-                requestedNames = permRows.map(r => r.name);
-            }
             const requestingPrivileged = requestedNames.some(n => PRIVILEGED_PERMISSIONS.has(n));
             if (requestingPrivileged) {
                 return res.status(403).json({
                     message: 'Only a super-admin may grant privileged permissions to a role.'
                 });
             }
+
+            // What the role already has may stay: saving an unrelated change must not fail.
+            const alreadyGranted = new Set(existingPermRows.map(r => r.name));
+            const beyond = await permissionsBeyondRequester(
+                req,
+                requestedNames.filter(n => !alreadyGranted.has(n))
+            );
+            if (beyond.length > 0) {
+                return res.status(403).json({
+                    message: `You cannot grant permissions you do not have: ${beyond.join(', ')}.`
+                });
+            }
         }
 
-        // Remove all existing permissions for this role
-        await pool.execute('DELETE FROM role_permissions WHERE role_id = ?', [id]);
-
-        // Add new permissions
-        if (permissions.length > 0) {
-            // Use individual inserts for each permission
-            for (const permissionId of permissions) {
-                await pool.execute(
+        // All or nothing: a failure halfway must not leave the role without permissions.
+        await withTransaction(async (conn) => {
+            await conn.execute('DELETE FROM role_permissions WHERE role_id = ?', [id]);
+            for (const permissionId of permissionIds) {
+                await conn.execute(
                     'INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?)',
                     [id, permissionId]
                 );
             }
-        }
+        });
 
         // Log staff action for role permissions update
         await logStaffAction(req.user.id, 'role_permissions_updated', `Updated permissions for role: ${roles[0].name}`, null, id, req);
@@ -2313,7 +2352,7 @@ router.post('/users/:id/roles', requirePermission('users.manage_roles'), adminMo
 
         // Privilege guard: low-priv admins can't grant roles that contain
         // admin/superuser permissions.
-        const roleGuard = await ensureCanAssignRole(req, roleId);
+        const roleGuard = await ensureCanGrantRole(req, roleId, id);
         if (!roleGuard.ok) {
             return res.status(roleGuard.status || 403).json({ message: roleGuard.message });
         }
@@ -2504,7 +2543,11 @@ router.post('/roles', requirePermission('roles.manage'), adminSettingsWriteLimit
             return res.status(400).json({ errors: errors.array() });
         }
 
-        const { name, description, color, inheritsFrom } = req.body;
+        const { name, description, color } = req.body;
+        const inheritsFrom = parseIdList(req.body.inheritsFrom ?? []);
+        if (!inheritsFrom) {
+            return res.status(400).json({ message: 'Inherits from must be an array of role IDs' });
+        }
 
         // Check if role name already exists
         const [existingRoles] = await pool.execute(
@@ -2570,7 +2613,11 @@ router.put('/roles/:id', requirePermission('roles.manage'), adminSettingsWriteLi
         }
 
         const { id } = req.params;
-        const { name, description, color, inheritsFrom } = req.body;
+        const { name, description, color } = req.body;
+        const inheritsFrom = parseIdList(req.body.inheritsFrom ?? []);
+        if (!inheritsFrom) {
+            return res.status(400).json({ message: 'Inherits from must be an array of role IDs' });
+        }
 
         // Check if role exists and is not a system role
         const [roles] = await pool.execute(
@@ -2753,25 +2800,17 @@ router.put('/users/:id/status', requirePermission('users.ban'), adminModerationW
         const guard = await ensureCanActOnUser(req, id);
         if (!guard.ok) return res.status(guard.status || 403).json({ message: guard.message });
 
-        const [result] = await pool.execute(
-            'UPDATE users SET is_banned = ?, ban_reason = ? WHERE id = ?',
-            [toDbFlag(isBanned), banReason || null, id]
-        );
-
-        if (result.affectedRows === 0) {
+        // isBoolean() also accepts 'false' and '0' as text.
+        const ban = isBanned === true || isBanned === 'true' || String(isBanned) === '1';
+        const found = ban ? await applyBan(id, { reason: banReason }) : await liftBan(id);
+        if (!found) {
             return res.status(404).json({ message: 'User not found' });
         }
 
-        if (isBanned) {
-            await bumpAndInvalidateUserSessions(id);
-        } else {
-            invalidateUserSessions(id);
-        }
-
         // Log staff action for user ban/unban
-        await logStaffAction(req.user.id, isBanned ? 'user_banned' : 'user_unbanned', `User ${isBanned ? 'banned' : 'unbanned'}`, id, null, req);
+        await logStaffAction(req.user.id, ban ? 'user_banned' : 'user_unbanned', `User ${ban ? 'banned' : 'unbanned'}`, id, null, req);
 
-        res.json({ message: `User ${isBanned ? 'banned' : 'unbanned'} successfully` });
+        res.json({ message: `User ${ban ? 'banned' : 'unbanned'} successfully` });
 
     } catch (error) {
         console.error('Update user status error:', error);
@@ -2793,13 +2832,14 @@ router.delete('/users/:id', requirePermission('users.delete'), adminModerationWr
         if (!guard.ok) return res.status(guard.status || 403).json({ message: guard.message });
 
         const [result] = await pool.execute(
-            "UPDATE users SET is_deactivated = TRUE, deactivated_at = NOW(), deactivation_reason = 'Deleted by admin' WHERE id = ?",
+            "UPDATE users SET is_deactivated = TRUE, deactivated_at = NOW(), deactivation_reason = 'Deleted by admin', deactivation_expires_at = NULL WHERE id = ?",
             [id]
         );
 
         if (result.affectedRows === 0) {
             return res.status(404).json({ message: 'User not found' });
         }
+        await syncAccountStatus(id);
         await bumpAndInvalidateUserSessions(id);
 
         // Log staff action for user deletion
@@ -4035,7 +4075,7 @@ async function logPunishmentAction(userId, adminId, actionType, reason, duration
 async function logAudit(userId, action, entityType = null, entityId = null, details = null, req = null) {
     try {
         const ip = req ? req.ip || req.connection?.remoteAddress : null;
-        const ua = req ? req.get('User-Agent') : null;
+        const ua = (req && req.get('User-Agent')) || null;
         await pool.execute(
             `INSERT INTO audit_log (user_id, action, entity_type, entity_id, details, ip_address, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)`,
             [userId, action, entityType, entityId ? String(entityId) : null, details ? JSON.stringify(details) : null, ip, ua]
@@ -4172,14 +4212,10 @@ router.post('/users/:id/temp-ban', authenticateToken, requirePermission('users.b
             return res.status(400).json({ message: 'duration_hours must be a positive number (max 5 years).' });
         }
 
-        const banExpiresAt = new Date();
-        banExpiresAt.setHours(banExpiresAt.getHours() + hrs);
-
-        await pool.execute(
-            'UPDATE users SET is_banned = 1, ban_expires_at = ? WHERE id = ?',
-            [banExpiresAt, id]
-        );
-        await bumpAndInvalidateUserSessions(id);
+        const banExpiresAt = new Date(Date.now() + hrs * 60 * 60 * 1000);
+        if (!(await applyBan(id, { reason, expiresAt: banExpiresAt }))) {
+            return res.status(404).json({ message: 'User not found' });
+        }
 
         // Log punishment history
         await logPunishmentHistory(parseInt(id), req.user.id, 'temp_ban', {
@@ -4211,11 +4247,9 @@ router.post('/users/:id/ban', authenticateToken, requirePermission('users.ban'),
         const guard = await ensureCanActOnUser(req, id);
         if (!guard.ok) return res.status(guard.status || 403).json({ message: guard.message });
 
-        await pool.execute(
-            'UPDATE users SET is_banned = 1, ban_expires_at = NULL WHERE id = ?',
-            [id]
-        );
-        await bumpAndInvalidateUserSessions(id);
+        if (!(await applyBan(id, { reason }))) {
+            return res.status(404).json({ message: 'User not found' });
+        }
 
         // Log punishment history
         await logPunishmentHistory(parseInt(id), req.user.id, 'ban', { reason }, req);
@@ -4240,10 +4274,9 @@ router.post('/users/:id/unban', authenticateToken, requirePermission('users.ban'
         const guard = await ensureCanActOnUser(req, id);
         if (!guard.ok) return res.status(guard.status || 403).json({ message: guard.message });
 
-        await pool.execute(
-            'UPDATE users SET is_banned = 0, ban_expires_at = NULL WHERE id = ?',
-            [id]
-        );
+        if (!(await liftBan(id))) {
+            return res.status(404).json({ message: 'User not found' });
+        }
 
         // Log punishment history
         await logPunishmentHistory(parseInt(id), req.user.id, 'unban', {}, req);
@@ -4278,8 +4311,7 @@ router.post('/users/:id/mute', authenticateToken, requirePermission('users.ban')
                 return res.status(400).json({ message: 'duration_hours must be a positive number (max 5 years).' });
             }
             durationHours = hrs;
-            muteExpiresAt = new Date();
-            muteExpiresAt.setHours(muteExpiresAt.getHours() + hrs);
+            muteExpiresAt = new Date(Date.now() + hrs * 60 * 60 * 1000);
         }
 
         const safeReason = (typeof reason === 'string' ? reason : '').slice(0, 255) || null;
@@ -4378,9 +4410,12 @@ router.post('/users/:id/hide-content', authenticateToken, requirePermission('use
         const guard = await ensureCanActOnUser(req, id);
         if (!guard.ok) return res.status(guard.status || 403).json({ message: guard.message });
 
-        // Hide all posts from this user
+        // Hide all posts from this user.
+        // Keep status_before_disable before status: MySQL evaluates SET assignments left-to-right.
         await pool.execute(`
-            UPDATE posts SET status = 'draft', staff_disabled = 1 WHERE author_id = ?
+            UPDATE posts SET status_before_disable = CASE WHEN staff_disabled = 1 THEN status_before_disable ELSE status END,
+                 status = 'draft', staff_disabled = 1
+            WHERE author_id = ?
         `, [userId]);
 
         // Hide all comments from this user
@@ -4527,12 +4562,7 @@ router.put('/settings', adminSettingsWriteLimiter, [
         if (emailKeys.length > 0) {
             try { require('../config/email').invalidateEmailCache(); } catch (_) {}
         }
-        const siteKeys = new Set([
-            'require_2fa_admins', 'require_2fa_all',
-            'admin_ip_lock_enabled', 'admin_ip_allowlist',
-            'maintenance_mode', 'maintenance_message'
-        ]);
-        if (applied.some(k => siteKeys.has(k))) {
+        if (applied.length > 0) {
             try { await require('../lib/shared-site-settings-cache').invalidateSiteSettingsCache(); } catch (_) {}
         }
         try {
@@ -4786,8 +4816,8 @@ router.post('/comments/bulk', adminBulkLimiter, [
         if (!commentIds.length) return res.status(400).json({ message: 'commentIds is empty' });
         
         // Safety precaution: forcibly map comment IDs as integers to prevent malformed string injections.
-        const parsedIds = commentIds.map(id => parseInt(id, 10)).filter(id => !isNaN(id));
-        if (!parsedIds.length) return res.status(400).json({ message: 'No valid comment IDs provided' });
+        const parsedIds = parseIdList(commentIds);
+        if (!parsedIds) return res.status(400).json({ message: 'commentIds must be a list of comment ids' });
         
         const placeholders = parsedIds.map(() => '?').join(',');
         const [affectedPosts] = await pool.execute(
@@ -4799,11 +4829,17 @@ router.post('/comments/bulk', adminBulkLimiter, [
         if (action === 'delete') {
             await pool.execute(`DELETE FROM comments WHERE id IN (${placeholders})`, parsedIds);
         } else {
+            const [waiting] = await pool.execute(
+                `SELECT id FROM comments WHERE COALESCE(is_approved, 0) = 0 AND id IN (${placeholders})`,
+                parsedIds
+            );
             await pool.execute(
                 `UPDATE comments SET is_approved = ? WHERE id IN (${placeholders})`,
                 [toDbFlag(action === 'approve'), ...parsedIds]
             );
+            if (action === 'approve') await notifyCommentsApproved(waiting.map((row) => row.id));
         }
+        for (const postId of postIds) await syncPostCommentCount(postId);
         await syncPostCountsForPosts(postIds);
         postIds.forEach((pid) => { void invalidatePostPublic(pid, {}).catch(() => {}); });
         await logStaffAction(req.user.id, `comments_bulk_${action}`, `Bulk ${action}: ${commentIds.length} comments`, null, null, req);

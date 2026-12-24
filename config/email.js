@@ -45,6 +45,9 @@ const RECIPIENT_LIMITS = {
     // critical = things that let an attacker weaponize OUR mail against a
     // victim (verification, password reset, reactivation). Very tight.
     critical:     { windowMs: 60 * 60 * 1000, max: 5  },
+    // "your password was changed" and other alerts about the account itself.
+    // Separate from critical, so a burst of one cannot silence the other.
+    security:     { windowMs: 60 * 60 * 1000, max: 10 },
     // admin-initiated sends to a user (contact replies, test emails).
     admin:        { windowMs: 60 * 60 * 1000, max: 30 },
     // user-initiated notifications (comments, mentions, follows). Chatty but

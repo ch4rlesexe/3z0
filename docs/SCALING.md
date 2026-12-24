@@ -55,9 +55,9 @@ When `REDIS_URL` is set, page views and events are queued (`lib/analytics-queue.
 ### 5. Public HTML and post reads (mitigated)
 
 - **Post API + SSR** — `lib/post-public-cache.js` caches hot list/detail/filter reads and SSR payloads in Redis + in-process memory; invalidation uses version counters (`invalidatePostPublic`, `bumpListVersion`) so publishes/edits do not require key scans.
-- **Static assets** — JS, CSS, fonts, and images under `public/` get **`Cache-Control: public, max-age=31536000, immutable`** via `lib/static-cache-headers.js`. Use cache-busting query params (e.g. `?v=…`) when you change a script.
-- **HTML shell pages** — Still served through `sendHtml()` per request (CSP nonces, link rewrite). Keep **`no-store`** or short TTL on HTML at the CDN/proxy if you front the app with one.
-- **Clean URLs** — Legacy `/page.html` requests 301 to extensionless paths (`lib/public-clean-urls.js`); sitemap and internal links use clean paths.
+- **Static assets** — Files of the build (`public/app-shell/assets/`) have a hash in their name and get **`Cache-Control: public, max-age=31536000, immutable`**; other files under `public/` are cached for a day (`lib/static-cache-headers.js`).
+- **Pages** — `lib/reader-shell.js` keeps the built page in memory and fills in the site settings per request. Pages are sent with **`no-cache`**: keep it that way at a CDN, or visitors get old pages that ask for files of the previous release.
+- **Old addresses** — `/page.html` requests 301 to `/page` (`lib/public-clean-urls.js`).
 
 ## Horizontal scaling checklist
 

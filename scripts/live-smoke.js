@@ -96,8 +96,8 @@ function cookieHeader(res) {
     r = await j(`${BASE}/login`);
     const html = String(r.body || '');
     ok(
-        'GET /login injects CSRF',
-        r.res.status === 200 && html.includes('csrf-token') && html.includes('/js/csrf.js'),
+        'GET /login serves the app',
+        r.res.status === 200 && html.includes('id="root"'),
         `status=${r.res.status}`
     );
 

@@ -5,14 +5,14 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Accidental local frontend sandbox (not part of this Express app)
-frontend/
+# Frontend build scratch (the built site is committed in public/app-shell/)
+frontend/dist/
+frontend/*.tsbuildinfo
 
 # Local deploy scratch / operator machine files (never ship)
 deploy/
 .claude/
 .mcp.json
-PUBLIC_RELEASE.md
 
 # Environment variables
 .env

@@ -31,7 +31,7 @@ import {
 import { LockedNotice, errorText, obj, txt, type Raw } from '../parts-b/shared';
 
 const ALL_KEYS = [
-  'site_name', 'site_tagline', 'site_theme', 'maintenance_mode', 'comment_moderation',
+  'site_name', 'site_tagline', 'site_theme', 'maintenance_mode', 'comment_moderation', 'signup_open',
   'contact_requests_open', 'admin_ip_lock_enabled', 'admin_ip_allowlist',
   'email_host', 'email_port', 'email_user', 'email_pass',
   'email_from_name', 'email_from_address', 'email_secure',
@@ -43,7 +43,8 @@ const ALL_KEYS = [
 const DEFAULTS: Record<string, string> = {
   site_name: '3Z0',
   site_tagline: 'Modern Blog & Insights | Technology, Design & Innovation',
-  site_theme: 'classic',
+  site_theme: 'ocean',
+  signup_open: '1',
   maintenance_mode: '0',
   comment_moderation: 'hold',
   contact_requests_open: '1',
@@ -69,11 +70,11 @@ interface Theme {
 
 const FALLBACK_THEMES: Theme[] = [
   {
-    id: 'classic',
-    name: 'Classic',
-    description: 'The current indigo / cyan / pink palette. Default look for the site.',
+    id: 'ocean',
+    name: 'Ocean',
+    description: 'Logo blue on near-black. The look the site ships with.',
     isDefault: true,
-    swatches: { primary: '#6366f1', secondary: '#22d3ee', accent: '#f472b6', background: '#0f172a', card: '#1e293b' },
+    swatches: { primary: '#0080c8', secondary: '#2aa3ec', accent: '#6fd0ff', background: '#07090c', card: '#0c1016' },
   },
 ];
 
@@ -162,12 +163,8 @@ export default function SettingsPage() {
       } else {
         toast.success(txt(out.message) || 'Settings saved.');
       }
-      try {
-        sessionStorage.removeItem('_3z0_site_settings');
-      } catch { /* ignore */ }
-      try {
-        if (payload.site_theme) localStorage.setItem('site_theme', payload.site_theme);
-      } catch { /* ignore */ }
+      // Show the theme here at once; other pages get it from the server.
+      if (payload.site_theme && !rej.includes('site_theme')) document.documentElement.dataset.siteTheme = payload.site_theme;
       // Reload so masked secrets come back from the API cleanly.
       void res.reload();
     } catch (err) {
@@ -254,8 +251,8 @@ export default function SettingsPage() {
             disabled={disabled}
             hint="Used for SEO and social (e.g. meta description, Open Graph). Appears in search results and when sharing links."
           />
-          <div className="grid gap-5 sm:grid-cols-3">
-            <Switch label="Maintenance mode" hint="When on, the public site returns 503. Admin stays accessible." checked={val('maintenance_mode') === '1'} onChange={(v) => set('maintenance_mode', v ? '1' : '0')} disabled={disabled} />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Switch label="Maintenance mode" hint="Visitors see a maintenance page. Staff can still sign in and use the whole site." checked={val('maintenance_mode') === '1'} onChange={(v) => set('maintenance_mode', v ? '1' : '0')} disabled={disabled} />
             <Select
               label="Comment moderation"
               value={val('comment_moderation') === 'auto_approve' ? 'auto_approve' : 'hold'}
@@ -267,6 +264,7 @@ export default function SettingsPage() {
               ]}
               hint="Hold: new comments need approval. Auto-approve: they appear immediately."
             />
+            <Switch label="New sign-ups" hint="Off: nobody can create an account, also not with Google or GitHub. Existing accounts still sign in." checked={val('signup_open') === '1'} onChange={(v) => set('signup_open', v ? '1' : '0')} disabled={disabled} />
             <Switch label="Contact form open" hint="Closed: the form returns “currently closed” and creates no requests." checked={val('contact_requests_open') === '1'} onChange={(v) => set('contact_requests_open', v ? '1' : '0')} disabled={disabled} />
           </div>
         </div>

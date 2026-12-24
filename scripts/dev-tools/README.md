@@ -14,6 +14,5 @@ Keep only when useful for ops; prefer deleting discarded experiments rather than
 
 - `generate-test-data.js`, `generate-50-users.js`, `create-test-comments.js`, `clean-posts.js` — local seed/cleanup
 - `check-table-schema.js`, `check-punishment-history.js`, `test-permissions.js` — inspect helpers
-- `extract-blog-css.js`, `rewrite-clean-urls.js`, `use-notifications-loader.js` — historical codemods (safe to ignore unless re-running a migration of static files)
 
 `../dev-maintenance-on.js` / `../dev-maintenance-off.js` toggle maintenance for local MySQL.

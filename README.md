@@ -3,7 +3,7 @@
 Blog and research publishing platform. Node/Express API, MySQL or PostgreSQL, optional Redis, and a Vite/React reader + admin shell (`frontend` builds into `public/app-shell/`).
 
 **Live:** [3z0.org](https://3z0.org)  
-**License:** [MIT](LICENSE) · **Release:** [v2.0.2](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+**License:** [MIT](LICENSE) · **Release:** [v2.0.3](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 If you want the long form (auth flows, email, RBAC, scaling), start at [`docs/README.md`](docs/README.md). This file is the on-ramp.
 

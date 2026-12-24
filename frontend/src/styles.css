@@ -47,6 +47,31 @@
   --trace: rgb(0 115 181 / 0.14);
 }
 
+/* Site themes (lib/site-themes.js). The two blocks above are "ocean"; a theme
+   overrides only what it changes. */
+[data-site-theme="indigo"][data-theme="dark"] {
+  --bg: #0b1020;
+  --surface: #121933;
+  --surface-2: #1a2344;
+  --surface-3: #232e57;
+  --ink-2: #aab2cf;
+  --ink-3: #7a84a8;
+  --brand: #6366f1;
+  --brand-bright: #818cf8;
+  --signal: #a5b4fc;
+  --trace: rgb(129 140 248 / 0.18);
+}
+
+[data-site-theme="indigo"][data-theme="light"] {
+  --bg: #fafaff;
+  --surface-2: #f1f2fc;
+  --surface-3: #e6e8f8;
+  --brand: #4f46e5;
+  --brand-bright: #4f46e5;
+  --signal: #4f46e5;
+  --trace: rgb(79 70 229 / 0.14);
+}
+
 :root {
   /* Emil Kowalski's curves: the built-in CSS easings are too weak. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);

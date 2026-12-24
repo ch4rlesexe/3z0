@@ -27,6 +27,16 @@ const pool = require('../config/database');
 const { getDbDriver } = require('../config/database');
 const { authenticateToken } = require('../middleware/auth');
 const { invalidateUserSessions, bumpAndInvalidateUserSessions } = require('../lib/session-invalidate');
+const {
+    completeSignIn,
+    renewSession,
+    endSession,
+    listSessions,
+    revokeSession,
+    revokeOtherSessions,
+} = require('../lib/auth-session');
+const { sendSecurityAlert } = require('../lib/security-alerts');
+const { getCanonicalBaseUrl } = require('../lib/base-url');
 const { sendVerificationEmail, sendPasswordResetEmail } = require('../config/email');
 const crypto = require('crypto');
 const passport = require('passport');
@@ -35,10 +45,10 @@ const qrcode = require('qrcode');
 const { verifyCaptchaMiddleware } = require('../lib/captcha');
 const { isDuplicateKeyError } = require('../lib/db-dialect');
 const { logSecurityEvent, emailDomainHint } = require('../lib/security-log');
-const { isSecureCookie } = require('../lib/cookie-secure');
 const { sanitizeOAuthRelativeNext, googleOAuthPrompt } = require('../lib/oauth-sso');
-const { getLoginBlockMessage } = require('../lib/account-status');
-const { userIsArchived } = require('../lib/user-archive');
+const { isSignupOpen } = require('../lib/site-settings');
+const { getLoginBlockMessage, isBanActive, isArchived, hasExpiredRestriction } = require('../lib/account-status');
+const { liftExpiredRestrictions, syncAccountStatus } = require('../lib/account-restrictions');
 const { isBlockedUsername } = require('../utils/filter');
 const { isActiveUsernameTaken } = require('../lib/user-archive');
 const { normalizeUsername, isSafeUsername } = require('../lib/user-lookup');
@@ -58,9 +68,6 @@ router.use(methodRateLimit(
 
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
-/** JWT expiry (e.g. '24h', '15m') - session timeout enforced server-side. Default 24h. */
-const JWT_EXPIRY = process.env.JWT_EXPIRY || '24h';
-
 /** Throttle OAuth redirects to IdPs and callback handling (abuse / token stuffing). */
 const oauthStartLimiter = createLimiter({
     prefix: 'sso-oauth-start',
@@ -79,28 +86,16 @@ const oauthCallbackLimiter = createLimiter({
     skipFailedRequests: true,
 });
 
-function rememberOAuthReturnPath(req, res, next) {
-    try {
-        const n = sanitizeOAuthRelativeNext(req.query && req.query.next);
-        if (req.session) {
-            if (n) req.session.oauthNext = n;
-            else delete req.session.oauthNext;
-            return req.session.save((err) => (err ? next(err) : next()));
-        }
-    } catch (_) { /* ignore */ }
-    return next();
-}
-
 function googleAuthenticateOptions() {
-    // state: true → Passport stores a CSRF nonce in the session (requires sessions).
-    const opts = { scope: ['profile', 'email'], state: true };
+    // `state` comes from the strategy's store (lib/oauth-state-store.js).
+    const opts = { scope: ['profile', 'email'] };
     const prompt = googleOAuthPrompt();
     if (prompt) opts.prompt = prompt;
     return opts;
 }
 
 function githubAuthenticateOptions() {
-    return { scope: ['user:email'], state: true };
+    return { scope: ['user:email'] };
 }
 
 /** Append OAuth post-login UX flag without breaking `#hash` on paths like `/account.html#security`. */
@@ -116,9 +111,6 @@ function attachOAuthLoginSuccessQuery(relPath) {
     return `${pathname}${sep}login=success${hash}`;
 }
 
-/** Options for every jwt.sign() call: pin to HS256 so a malformed token can never
- *  be verified under a different algorithm. */
-const JWT_SIGN_OPTIONS_BASE = { algorithm: 'HS256' };
 const JWT_VERIFY_OPTIONS = { algorithms: ['HS256'] };
 
 /**
@@ -143,20 +135,6 @@ async function ensureVerificationTokenColumns() {
     try { await pool.execute('ALTER TABLE users ADD COLUMN verification_token_hash VARCHAR(64) NULL'); } catch (_) {}
     try { await pool.execute('ALTER TABLE users ADD COLUMN verification_token_expires DATETIME NULL'); } catch (_) {}
     try { await pool.execute('ALTER TABLE users ADD INDEX idx_users_verification_token_hash (verification_token_hash)'); } catch (_) {}
-}
-
-/**
- * Look up a user's current token_version for JWT minting. Returns 0 if the
- * column doesn't exist yet (pre-migration safe).
- */
-async function getUserTokenVersion(userId) {
-    try {
-        const [rows] = await pool.execute('SELECT token_version FROM users WHERE id = ?', [userId]);
-        if (rows.length === 0) return 0;
-        return Number(rows[0].token_version || 0);
-    } catch (_) {
-        return 0;
-    }
 }
 
 // ─── Account lockout ──────────────────────────────────────────────────────
@@ -267,6 +245,19 @@ const forgotPasswordLimiter = createLimiter({
 });
 
 /** Rate limit reactivation (email-link) attempts per IP. */
+const resendVerificationLimiter = createLimiter({
+    prefix: 'rte-auth-resend-verify',
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    skipSuccessfulRequests: false,
+    handler: (req, res) => {
+        res.status(429).json({
+            message: 'Too many requests for a new link. Please try again in 15 minutes.',
+            retryAfter: 900,
+        });
+    },
+});
+
 const reactivateLimiter = createLimiter({
     prefix: 'rte-auth-reactivate',
     windowMs: 15 * 60 * 1000,
@@ -355,25 +346,6 @@ router.get('/check-username', checkUsernameLimiter, async (req, res) => {
 // per-recipient + global rate limiter). The standalone transporter that
 // used to live here was removed so this file has a single path to SMTP.
 
-function getCanonicalBaseUrl() {
-    const rawBaseUrl = (process.env.BASE_URL || '').trim();
-    if (!rawBaseUrl) return null;
-    try {
-        const parsed = new URL(rawBaseUrl);
-        if (!['http:', 'https:'].includes(parsed.protocol)) return null;
-        const isLocalHost =
-            parsed.hostname === 'localhost'
-            || parsed.hostname === '127.0.0.1'
-            || parsed.hostname === '::1';
-        // In production, require a non-localhost BASE_URL to prevent
-        // host-header poisoning in emailed links. In dev/test, allow localhost.
-        if (isLocalHost && process.env.NODE_ENV === 'production') return null;
-        return parsed.origin;
-    } catch (_) {
-        return null;
-    }
-}
-
 function isSafeNameField(value, { min = 1, max = 80 } = {}) {
     if (typeof value !== 'string') return false;
     const trimmed = value.trim();
@@ -407,7 +379,17 @@ function isSafeNameField(value, { min = 1, max = 80 } = {}) {
  * @param {string} last_name - User's last name
  * @returns {Object} Success message and verification requirement
  */
-router.post('/register', signupLimiter, verifyCaptchaMiddleware, [
+async function requireSignupOpen(req, res, next) {
+    try {
+        if (await isSignupOpen()) return next();
+        return res.status(403).json({ message: 'New accounts are not being accepted right now.', signupClosed: true });
+    } catch (error) {
+        console.error('Sign-up switch check failed:', error);
+        return res.status(503).json({ message: 'Registration is temporarily unavailable. Please try again later.' });
+    }
+}
+
+router.post('/register', signupLimiter, requireSignupOpen, verifyCaptchaMiddleware, [
     body('username').isLength({ min: 3 }).withMessage('Username must be at least 3 characters'),
     body('email').isEmail().withMessage('Valid email required'),
     body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
@@ -606,7 +588,7 @@ router.post('/login', loginLimiter, verifyCaptchaMiddleware, [
         const [users] = await pool.execute(
             `SELECT id, username, email, password, first_name, last_name, display_name, avatar,
                     profile_picture, bio, is_admin, is_verified, is_banned, is_deactivated, is_archived,
-                    account_status, created_at,
+                    account_status, ban_expires_at, deactivation_expires_at, created_at,
                     totp_enabled, totp_secret, totp_backup_codes,
                     failed_login_count, failed_login_reset_at, locked_until
              FROM users WHERE LOWER(email) = ?`,
@@ -657,17 +639,23 @@ router.post('/login', loginLimiter, verifyCaptchaMiddleware, [
             return res.status(400).json({ message: 'Invalid credentials' });
         }
 
-        // Check if email is verified — use generic message to prevent enumeration
+        // Only someone who knows the password gets this far, so this does not tell
+        // strangers which addresses are registered.
         if (!user.is_verified) {
-            // SEC-010: Return same message as "user not found" to prevent
-            // revealing which emails are registered but unverified.
             logSecurityEvent('auth.login_failed', req, { userId: user.id, reason: 'email_not_verified' });
-            return res.status(400).json({ message: 'Invalid credentials' });
+            return res.status(403).json({
+                message: 'Confirm your email address before you sign in. Use the link we sent you, or ask for a new one.',
+                emailNotVerified: true
+            });
         }
 
         const blockMessage = getLoginBlockMessage(user);
         if (blockMessage) {
             return res.status(403).json({ message: blockMessage });
+        }
+
+        if (hasExpiredRestriction(user)) {
+            await liftExpiredRestrictions({ userId: user.id });
         }
 
         // Two-factor challenge. Password was correct; now require TOTP / backup
@@ -701,29 +689,6 @@ router.post('/login', loginLimiter, verifyCaptchaMiddleware, [
         await _clearFailedLogin(user.id);
         await attachAdminContext(user);
 
-        // Determine expiry based on remember me
-        const expiryTime = rememberMe ? '30d' : (process.env.JWT_EXPIRY || '24h');
-        const cookieMaxAge = rememberMe ? (30 * 24 * 60 * 60 * 1000) : (24 * 60 * 60 * 1000);
-
-        // Generate JWT token — only include identifiers, NOT sensitive claims.
-        // email and is_admin are fetched from DB on each request by auth middleware,
-        // so they don't need to be in the token (and would be stale if user is demoted).
-        // `tv` carries the token_version so rotating it on password change / forced
-        // logout invalidates all outstanding tokens for this user.
-        const tokenVersion = await getUserTokenVersion(user.id);
-        const tokenClaims = {
-            id: user.id,
-            userId: user.id,
-            username: user.username,
-            tv: tokenVersion
-        };
-        if (rememberMe) tokenClaims.rm = true;
-        const token = jwt.sign(
-            tokenClaims,
-            process.env.JWT_SECRET,
-            { ...JWT_SIGN_OPTIONS_BASE, expiresIn: expiryTime }
-        );
-
         // Build safe user response object — whitelist only non-sensitive fields
         const safeUser = {
             id: user.id,
@@ -740,15 +705,7 @@ router.post('/login', loginLimiter, verifyCaptchaMiddleware, [
             created_at: user.created_at
         };
 
-        // Log successful login
-        await logUserActivity(user.id, 'login', 'User logged in successfully', req);
-        try {
-            await pool.execute(
-                'INSERT INTO audit_log (user_id, action, entity_type, ip_address, user_agent) VALUES (?, ?, ?, ?, ?)',
-                [user.id, 'login_success', 'auth', req.ip || null, req.get('User-Agent') || null]
-            );
-        } catch (_) { /* audit_log may not exist */ }
-        logSecurityEvent('auth.login_success', req, { userId: user.id });
+        await completeSignIn(req, res, user, { method: 'password', remember: !!rememberMe });
 
         // Check for active warnings
         const [warnings] = await pool.execute(`
@@ -775,15 +732,6 @@ router.post('/login', loginLimiter, verifyCaptchaMiddleware, [
                 warningMessage = recentWarning[0].reason;
             }
         }
-
-        // Set HttpOnly cookie so token is not exposed to client-side JS
-        res.cookie('authToken', token, {
-            httpOnly: true,
-            secure: isSecureCookie(),
-            sameSite: 'strict',
-            maxAge: cookieMaxAge,
-            path: '/'
-        });
 
         res.json({
             message: 'Login successful',
@@ -817,7 +765,7 @@ router.post('/login', loginLimiter, verifyCaptchaMiddleware, [
  * @param {string} token - Email verification token from verification page hash
  * @returns {Object} Success message
  */
-async function consumeVerificationToken(rawToken, req, res) {
+async function consumeVerificationToken(rawToken, req) {
     const token = String(rawToken || '').trim();
     if (!token) {
         return { ok: false, reason: 'missing' };
@@ -876,7 +824,7 @@ router.post('/verify', tokenEndpointLimiter, [
     try {
         const errors = validationResult(req);
         if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
-        const result = await consumeVerificationToken(req.body.token, req, res);
+        const result = await consumeVerificationToken(req.body.token, req);
         if (!result.ok) return res.status(400).json({ message: 'Invalid or expired verification token' });
         res.json({ message: 'Email verified successfully' });
     } catch (error) {
@@ -884,6 +832,61 @@ router.post('/verify', tokenEndpointLimiter, [
         res.status(500).json({ message: 'Server error' });
     }
 });
+
+/**
+ * Route: Resend the verification email
+ *
+ * The answer is the same whether or not the address belongs to an unverified
+ * account. Only the newest link works.
+ *
+ * @route POST /api/auth/resend-verification
+ * @access Public
+ */
+router.post('/resend-verification', resendVerificationLimiter, [
+    body('email').isEmail().withMessage('Valid email required')
+], async (req, res) => {
+    try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            return res.status(400).json({ errors: errors.array() });
+        }
+        const email = String(req.body.email).trim().toLowerCase();
+        // Answer first, so the time taken says nothing about the account either.
+        res.json({
+            message: `If that address has an account waiting to be confirmed, a new link is on its way. ${CHECK_SPAM_FOLDER_HINT}`
+        });
+        await resendVerification(email, req);
+    } catch (error) {
+        console.error('Resend verification error:', error);
+        if (!res.headersSent) res.status(500).json({ message: 'Server error' });
+    }
+});
+
+async function resendVerification(email, req) {
+    const [users] = await pool.execute(
+        `SELECT id, username, is_verified, is_banned, is_deactivated, is_archived, account_status, ban_expires_at, deactivation_expires_at
+         FROM users WHERE LOWER(email) = ?`,
+        [email]
+    );
+    const user = users[0];
+    if (!user || user.is_verified || getLoginBlockMessage(user)) return;
+
+    const baseUrl = getCanonicalBaseUrl();
+    if (!baseUrl) {
+        console.error('CRITICAL: BASE_URL is missing/invalid — skipped verification email.');
+        return;
+    }
+    // The old link is replaced only once the new one is on its way. Otherwise anyone
+    // could kill a stranger's link by asking again after the hourly email limit.
+    const token = crypto.randomBytes(32).toString('hex');
+    if (!(await sendVerificationEmail(email, user.username, `${baseUrl}/verify-email#token=${token}`))) return;
+    await ensureVerificationTokenColumns();
+    await pool.execute(
+        'UPDATE users SET verification_token = NULL, verification_token_hash = ?, verification_token_expires = ? WHERE id = ?',
+        [sha256Hex(token), new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS), user.id]
+    );
+    await logUserActivity(user.id, 'verification_resent', 'Verification email requested again', req);
+}
 
 /**
  * Route: Request Password Reset
@@ -917,7 +920,7 @@ router.post('/forgot-password', forgotPasswordLimiter, [
         const normalizedEmail = String(email || '').trim().toLowerCase();
 
         const [users] = await pool.execute(
-            'SELECT id, is_banned, is_deactivated, is_archived, account_status FROM users WHERE LOWER(email) = ?',
+            'SELECT id, is_banned, is_deactivated, is_archived, account_status, ban_expires_at, deactivation_expires_at FROM users WHERE LOWER(email) = ?',
             [normalizedEmail]
         );
 
@@ -958,7 +961,9 @@ router.post('/forgot-password', forgotPasswordLimiter, [
         const baseUrl = getCanonicalBaseUrl();
         if (baseUrl) {
             const resetUrl = `${baseUrl}/reset-password#token=${resetToken}`;
-            await sendPasswordResetEmail(normalizedEmail, normalizedEmail, resetUrl);
+            // Not awaited: the wait would tell strangers which addresses are registered.
+            void sendPasswordResetEmail(normalizedEmail, normalizedEmail, resetUrl)
+                .catch((err) => console.error('Password reset email failed:', err.message));
         } else {
             console.error('CRITICAL: BASE_URL is missing/invalid — skipped password reset email send.');
         }
@@ -1002,7 +1007,7 @@ async function consumeResetPasswordToken(token, password, req) {
 
     const tokenHash = sha256Hex(token);
     const [users] = await pool.execute(
-        `SELECT id, is_banned, is_deactivated, is_archived, account_status
+        `SELECT id, is_banned, is_deactivated, is_archived, account_status, ban_expires_at, deactivation_expires_at
          FROM users
          WHERE reset_token = ?
            AND reset_token_expires IS NOT NULL
@@ -1043,6 +1048,7 @@ async function consumeResetPasswordToken(token, password, req) {
     invalidateUserSessions(users[0].id);
 
     await logUserActivity(users[0].id, 'password_changed', 'Password reset via email', req);
+    void sendSecurityAlert('password_changed', { userId: users[0].id, req });
     return { ok: true };
 }
 
@@ -1156,38 +1162,63 @@ router.get('/me', authenticateToken, sessionReadLimiter, async (req, res) => {
 /**
  * Route: Logout
  *
- * Clears the httpOnly auth cookie server-side.
- * Client-side JS cannot clear httpOnly cookies, so this endpoint is required.
+ * Ends this browser's session and clears its httpOnly cookie, which client-side
+ * JS cannot do. Other devices stay signed in; see /sessions for those.
  *
  * @route POST /api/auth/logout
  * @access Public (idempotent — always succeeds)
  */
 router.post('/logout', sessionWriteLimiter, async (req, res) => {
-    // Bump token_version to invalidate all outstanding JWTs for this user
-    // (FINDING-003: server-side session invalidation on logout)
     try {
-        const token = req.cookies?.authToken || (req.headers['authorization']?.startsWith('Bearer ') ? req.headers['authorization'].slice(7) : null);
-        if (token) {
-            const decoded = jwt.verify(token, process.env.JWT_SECRET, JWT_VERIFY_OPTIONS);
-            if (decoded && decoded.userId) {
-                await pool.execute(
-                    'UPDATE users SET token_version = COALESCE(token_version, 0) + 1 WHERE id = ?',
-                    [decoded.userId]
-                );
-                invalidateUserSessions(decoded.userId);
-            }
-        }
-    } catch (_) {
-        // Token may be expired/invalid — still clear the cookie regardless
+        await endSession(req, res);
+    } catch (error) {
+        // The cookie is cleared either way, so this browser is signed out.
+        console.error('Logout error:', error);
     }
-
-    res.clearCookie('authToken', {
-        httpOnly: true,
-        secure: isSecureCookie(),
-        sameSite: 'strict',
-        path: '/'
-    });
     res.json({ message: 'Logged out successfully' });
+});
+
+/**
+ * Routes: signed-in devices
+ *
+ * GET    /api/auth/sessions                 every device signed in to this account
+ * POST   /api/auth/sessions/revoke-others   sign out all but this one
+ * DELETE /api/auth/sessions/:id             sign out one
+ */
+router.get('/sessions', authenticateToken, sessionReadLimiter, async (req, res) => {
+    try {
+        // Signed in before devices were recorded: start recording this one now.
+        const sid = req.user.sid || await renewSession(req, res, req.user);
+        res.json({ sessions: await listSessions(req.user.id, sid) });
+    } catch (error) {
+        console.error('List sessions error:', error);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+router.post('/sessions/revoke-others', authenticateToken, sessionWriteLimiter, async (req, res) => {
+    try {
+        await revokeOtherSessions(req, res, req.user);
+        await logUserActivity(req.user.id, 'sessions_revoked', 'Signed out all other devices', req);
+        res.json({ message: 'All other devices were signed out.' });
+    } catch (error) {
+        console.error('Revoke other sessions error:', error);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+router.delete('/sessions/:id', authenticateToken, sessionWriteLimiter, async (req, res) => {
+    try {
+        const sid = String(req.params.id);
+        if (!/^[0-9a-f]{32}$/.test(sid) || !(await revokeSession(req.user.id, sid))) {
+            return res.status(404).json({ message: 'That device is already signed out.' });
+        }
+        await logUserActivity(req.user.id, 'session_revoked', 'Signed out one device', req);
+        res.json({ message: 'Device signed out.' });
+    } catch (error) {
+        console.error('Revoke session error:', error);
+        res.status(500).json({ message: 'Server error' });
+    }
 });
 
 /**
@@ -1204,19 +1235,9 @@ router.post('/refresh', authenticateToken, sessionWriteLimiter, async (req, res)
     try {
         const userId = req.user.id;
 
-        let wasRememberMe = false;
-        const rawToken = req.cookies?.authToken
-            || (req.headers['authorization']?.startsWith('Bearer ') ? req.headers['authorization'].slice(7) : null);
-        if (rawToken) {
-            try {
-                const decoded = jwt.verify(rawToken, process.env.JWT_SECRET, JWT_VERIFY_OPTIONS);
-                wasRememberMe = !!decoded.rm;
-            } catch (_) { /* use default session length */ }
-        }
-
         // Fetch user from database to check current status (is_deactivated works without account_status column)
         const [users] = await pool.execute(
-            'SELECT id, username, email, is_admin, is_banned, is_deactivated, is_archived, account_status FROM users WHERE id = ?',
+            'SELECT id, username, email, is_admin, is_banned, is_deactivated, is_archived, account_status, ban_expires_at, deactivation_expires_at FROM users WHERE id = ?',
             [userId]
         );
 
@@ -1231,35 +1252,8 @@ router.post('/refresh', authenticateToken, sessionWriteLimiter, async (req, res)
             return res.status(403).json({ message: blockMessage });
         }
 
-        const expiryTime = wasRememberMe ? '30d' : (process.env.JWT_EXPIRY || '24h');
-        const cookieMaxAge = wasRememberMe ? (30 * 24 * 60 * 60 * 1000) : (24 * 60 * 60 * 1000);
-
-        // Generate new token (preserve rememberMe claim)
-        const tokenVersion = await getUserTokenVersion(userId);
-        const tokenClaims = {
-            id: userId,
-            userId: userId,
-            username: user.username,
-            tv: tokenVersion
-        };
-        if (wasRememberMe) tokenClaims.rm = true;
-        const token = jwt.sign(
-            tokenClaims,
-            process.env.JWT_SECRET,
-            { ...JWT_SIGN_OPTIONS_BASE, expiresIn: expiryTime }
-        );
-
-        // Log token refresh activity
+        await renewSession(req, res, user);
         await logUserActivity(userId, 'token_refreshed', 'JWT token refreshed', req);
-
-        // Set HttpOnly cookie with refreshed token
-        res.cookie('authToken', token, {
-            httpOnly: true,
-            secure: isSecureCookie(),
-            sameSite: 'strict',
-            maxAge: cookieMaxAge,
-            path: '/'
-        });
 
         res.json({
             message: 'Token refreshed successfully'
@@ -1298,9 +1292,10 @@ async function reactivateAccountWithToken(token, req) {
         return { alreadyActive: true, userId };
     }
     await pool.execute(
-        "UPDATE users SET is_deactivated = 0, account_status = 'active', updated_at = NOW() WHERE id = ?",
+        'UPDATE users SET is_deactivated = 0, deactivation_expires_at = NULL, updated_at = NOW() WHERE id = ?',
         [userId]
     );
+    await syncAccountStatus(userId);
     await bumpAndInvalidateUserSessions(userId);
     await logUserActivity(userId, 'account_reactivated', 'User reactivated their account via email link', req);
     return { alreadyActive: false, userId };
@@ -1373,7 +1368,6 @@ function requireOAuthStrategy(name) {
 router.get(
     '/google',
     oauthStartLimiter,
-    rememberOAuthReturnPath,
     requireOAuthStrategy('google'),
     passport.authenticate('google', googleAuthenticateOptions())
 );
@@ -1413,7 +1407,6 @@ router.get('/google/callback', oauthCallbackLimiter, (req, res, next) => {
 router.get(
     '/github',
     oauthStartLimiter,
-    rememberOAuthReturnPath,
     requireOAuthStrategy('github'),
     passport.authenticate('github', githubAuthenticateOptions())
 );
@@ -1497,7 +1490,7 @@ if (process.env.NODE_ENV === 'development' && process.env.ENABLE_DEV_TOKEN_ROUTE
  */
 async function handleOAuthSuccess(req, res, provider) {
     const user = req.user;
-    const nextStored = sanitizeOAuthRelativeNext(req.session && req.session.oauthNext) || '';
+    const nextStored = sanitizeOAuthRelativeNext(req.oauthNext) || '';
 
     async function teardownSessionAndRedirect(redirectTarget) {
         const target = redirectTarget || '/';
@@ -1520,7 +1513,7 @@ async function handleOAuthSuccess(req, res, provider) {
 
     try {
         const [statusRows] = await pool.execute(
-            'SELECT is_banned, is_deactivated, is_archived, account_status, locked_until, totp_enabled FROM users WHERE id = ?',
+            'SELECT is_banned, is_deactivated, is_archived, account_status, ban_expires_at, deactivation_expires_at, locked_until, totp_enabled FROM users WHERE id = ?',
             [user.id]
         );
         if (!statusRows.length) {
@@ -1530,9 +1523,9 @@ async function handleOAuthSuccess(req, res, provider) {
 
         const blockMessage = getLoginBlockMessage(acct);
         if (blockMessage) {
-            const errCode = (acct.is_banned || acct.account_status === 'banned' || acct.account_status === 'temporarily_banned')
+            const errCode = isBanActive(acct)
                 ? 'account_banned'
-                : (userIsArchived(acct) || acct.account_status === 'archived')
+                : isArchived(acct)
                     ? 'account_inactive'
                     : 'account_deactivated';
             logSecurityEvent(`auth.oauth_blocked_${errCode}`, req, { userId: user.id, provider });
@@ -1559,7 +1552,6 @@ async function handleOAuthSuccess(req, res, provider) {
                     next: nextStored || '',
                     createdAt: Date.now(),
                 };
-                delete req.session.oauthNext;
             }
             return new Promise((resolve) => {
                 const finish = () => {
@@ -1584,50 +1576,7 @@ async function handleOAuthSuccess(req, res, provider) {
 
     await ensureDefaultUserRole(pool, user.id);
 
-    try {
-        await pool.execute(
-            'UPDATE users SET last_login_at = NOW(), login_count = COALESCE(login_count, 0) + 1 WHERE id = ?',
-            [user.id]
-        );
-    } catch (_) { /* legacy DB without counters */ }
-
-    const tokenVersion = await getUserTokenVersion(user.id);
-    const token = jwt.sign(
-        { id: user.id, userId: user.id, username: user.username, tv: tokenVersion },
-        process.env.JWT_SECRET,
-        { ...JWT_SIGN_OPTIONS_BASE, expiresIn: JWT_EXPIRY }
-    );
-
-    const jwtExpiryMs = (/^\d+d$/.test(JWT_EXPIRY))
-        ? parseInt(JWT_EXPIRY, 10) * 24 * 60 * 60 * 1000
-        : 24 * 60 * 60 * 1000;
-
-    res.cookie('authToken', token, {
-        httpOnly: true,
-        secure: isSecureCookie(),
-        sameSite: 'strict',
-        maxAge: jwtExpiryMs,
-        path: '/',
-    });
-
-    const label = provider === 'github' ? 'GitHub' : 'Google';
-    await logUserActivity(user.id, 'oauth_login', `Signed in via ${label}`, req);
-
-    try {
-        await pool.execute(
-            'INSERT INTO audit_log (user_id, action, entity_type, details, ip_address, user_agent) VALUES (?, ?, ?, ?, ?, ?)',
-            [
-                user.id,
-                'login_success',
-                'auth',
-                JSON.stringify({ method: 'oauth', provider }),
-                req.ip || null,
-                req.get('User-Agent') || null,
-            ]
-        );
-    } catch (_) { /* audit_log may not exist */ }
-
-    logSecurityEvent('auth.oauth_login_success', req, { userId: user.id, provider });
+    await completeSignIn(req, res, user, { method: provider });
 
     const dest = attachOAuthLoginSuccessQuery(nextStored);
 
@@ -1653,7 +1602,7 @@ router.post('/oauth/complete-mfa', loginLimiter, async (req, res) => {
         const twoFactorCode = req.body && (req.body.two_factor_code || req.body.twoFactorCode);
         const [rows] = await pool.execute(
             `SELECT id, username, email, is_banned, is_deactivated, is_archived, account_status,
-                    locked_until, totp_enabled, totp_secret, totp_backup_codes, is_verified
+                    ban_expires_at, deactivation_expires_at, locked_until, totp_enabled, totp_secret, totp_backup_codes, is_verified
              FROM users WHERE id = ? LIMIT 1`,
             [pending.userId]
         );
@@ -1695,38 +1644,9 @@ router.post('/oauth/complete-mfa', loginLimiter, async (req, res) => {
         await _clearFailedLogin(user.id);
         await ensureDefaultUserRole(pool, user.id);
 
-        try {
-            await pool.execute(
-                'UPDATE users SET last_login_at = NOW(), login_count = COALESCE(login_count, 0) + 1 WHERE id = ?',
-                [user.id]
-            );
-        } catch (_) { /* legacy DB */ }
-
-        const tokenVersion = await getUserTokenVersion(user.id);
-        const token = jwt.sign(
-            { id: user.id, userId: user.id, username: user.username, tv: tokenVersion },
-            process.env.JWT_SECRET,
-            { ...JWT_SIGN_OPTIONS_BASE, expiresIn: JWT_EXPIRY }
-        );
-        const jwtExpiryMs = (/^\d+d$/.test(JWT_EXPIRY))
-            ? parseInt(JWT_EXPIRY, 10) * 24 * 60 * 60 * 1000
-            : 24 * 60 * 60 * 1000;
-
-        res.cookie('authToken', token, {
-            httpOnly: true,
-            secure: isSecureCookie(),
-            sameSite: 'strict',
-            maxAge: jwtExpiryMs,
-            path: '/',
-        });
-
         const nextPath = sanitizeOAuthRelativeNext(pending.next) || '/';
-        const provider = pending.provider || 'oauth';
         delete req.session.oauthMfaPending;
-
-        const label = provider === 'github' ? 'GitHub' : (provider === 'google' ? 'Google' : 'OAuth');
-        await logUserActivity(user.id, 'oauth_login', `Signed in via ${label} (MFA)`, req);
-        logSecurityEvent('auth.oauth_login_success', req, { userId: user.id, provider, mfa: true });
+        await completeSignIn(req, res, user, { method: pending.provider, mfa: true });
 
         return res.json({
             success: true,

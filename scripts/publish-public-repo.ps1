@@ -14,7 +14,7 @@ param(
   [Parameter(Mandatory = $true)]
   [string]$RepoUrl,
   [string]$RemoteName = 'public',
-  [string]$Tag = 'v2.0.2',
+  [string]$Tag = 'v2.0.3',
   [switch]$ConfirmPush,
   [switch]$Force
 )

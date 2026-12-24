@@ -84,6 +84,8 @@ const { clearPermissionCacheForUser } = require('../lib/permissions');
 const { isDuplicateKeyError } = require('../lib/db-dialect');
 const { isActiveUsernameTaken } = require('../lib/user-archive');
 const { isAccountInactive } = require('../lib/account-status');
+const { syncAccountStatus } = require('../lib/account-restrictions');
+const { requireNumericParams } = require('../lib/param-guards');
 const { sanitizeSocialLinksInput, parseSocialLinksField, normalizeSocialLinksForDisplay } = require('../lib/social-links');
 const { findPublicUserByUsername, normalizeUsername, isSafeUsername } = require('../lib/user-lookup');
 const { mutedFilterSql, isSeparated } = require('../lib/user-mutes');
@@ -97,6 +99,7 @@ const {
 const { userHasAdminAccess } = require('../lib/permissions');
 const { ciLike } = require('../lib/search-sql');
 const { createNotification } = require('../utils/notifications');
+const { uniqueMentions } = require('../lib/comment-notifications');
 const { logStaffAction } = require('../utils/activityLogger');
 const { sendTemplatedEmail, sendEmailChangeCodeEmail } = require('../config/email');
 const {
@@ -110,122 +113,17 @@ const {
     ensurePendingEmailColumns,
 } = require('../lib/email-change');
 const { CHECK_SPAM_FOLDER_HINT } = require('../lib/email-user-hints');
-const jwt = require('jsonwebtoken');
-const { isSecureCookie } = require('../lib/cookie-secure');
-
-function getCanonicalEmailOrigin() {
-    const raw = (process.env.BASE_URL || '').trim();
-    if (!raw) return null;
-    try {
-        const parsed = new URL(raw);
-        if (!['http:', 'https:'].includes(parsed.protocol)) return null;
-        const host = parsed.hostname;
-        const isLoopback = ['localhost', '127.0.0.1', '::1'].includes(host);
-        // Production must never email loopback reactivation links. Local/dev may,
-        // so account disable/reactivate can be tested with BASE_URL=http://localhost:3000.
-        if (isLoopback && process.env.NODE_ENV === 'production') return null;
-        return parsed.origin;
-    } catch (_) {
-        return null;
-    }
-}
-
-const JWT_SIGN_OPTIONS = { algorithm: 'HS256' };
+const { renewSession, clearAuthCookie } = require('../lib/auth-session');
+const { maskEmail, sendSecurityAlert } = require('../lib/security-alerts');
+const { getCanonicalBaseUrl } = require('../lib/base-url');
 const {
     issueAccountConfirmCode,
-    consumeAccountConfirmCode,
-    looksLikeSixDigitCode,
+    normalizeConfirmAction,
+    verifyAccountConfirmation,
 } = require('../lib/account-confirm');
-const { verifyAndConsumeTotp } = require('../lib/totp-consume');
-
-/**
- * Confirm destructive account actions with password, TOTP, or an emailed code.
- * An email address alone is never accepted — it is not a secret.
- * @param {number} userId
- * @param {string} secret
- * @param {{ action?: 'delete'|'disable', totpCode?: string }} [opts]
- */
-async function verifyAccountConfirmation(userId, secret, opts = {}) {
-    const input = typeof secret === 'string' ? secret.trim() : '';
-    const action = opts.action === 'disable' ? 'disable' : 'delete';
-    const totpCode = typeof opts.totpCode === 'string' ? opts.totpCode.trim() : '';
-
-    let rows;
-    try {
-        [rows] = await pool.execute(
-            'SELECT password, email, google_id, github_id, totp_enabled, totp_secret FROM users WHERE id = ?',
-            [userId]
-        );
-    } catch (_) {
-        [rows] = await pool.execute(
-            'SELECT password, email, google_id, github_id FROM users WHERE id = ?',
-            [userId]
-        );
-    }
-    if (!rows.length) {
-        return { ok: false, status: 404, message: 'User not found' };
-    }
-
-    const user = rows[0];
-    const hasOAuth = !!(user.google_id || user.github_id);
-
-    if (input) {
-        try {
-            if (await bcrypt.compare(input, user.password)) {
-                return { ok: true };
-            }
-        } catch (_) { /* invalid hash */ }
-    }
-
-    const codeCandidate = totpCode || (looksLikeSixDigitCode(input) ? input : '');
-    if (codeCandidate && user.totp_enabled && user.totp_secret) {
-        const totpOk = await verifyAndConsumeTotp({
-            secret: user.totp_secret,
-            token: codeCandidate,
-            userId,
-        });
-        if (totpOk) return { ok: true };
-    }
-
-    if (codeCandidate && await consumeAccountConfirmCode(userId, action, codeCandidate)) {
-        return { ok: true };
-    }
-
-    if (!input && !totpCode) {
-        return {
-            ok: false,
-            status: 400,
-            message: hasOAuth
-                ? 'Password, authenticator code, or emailed confirmation code is required.'
-                : 'Password is required to confirm this action.',
-        };
-    }
-
-    return {
-        ok: false,
-        status: 401,
-        message: hasOAuth
-            ? 'Confirmation failed. Use your password, a 2FA code, or request an emailed confirmation code.'
-            : 'Password is incorrect',
-    };
-}
-
-function setSessionAuthCookie(res, { userId, username, tokenVersion, rememberMe = false }) {
-    const expiryTime = rememberMe ? '30d' : (process.env.JWT_EXPIRY || '24h');
-    const cookieMaxAge = rememberMe ? (30 * 24 * 60 * 60 * 1000) : (24 * 60 * 60 * 1000);
-    const claims = { id: userId, userId, username, tv: tokenVersion };
-    if (rememberMe) claims.rm = true;
-    const token = jwt.sign(claims, process.env.JWT_SECRET, { ...JWT_SIGN_OPTIONS, expiresIn: expiryTime });
-    res.cookie('authToken', token, {
-        httpOnly: true,
-        secure: isSecureCookie(),
-        sameSite: 'strict',
-        maxAge: cookieMaxAge,
-        path: '/',
-    });
-}
 
 const router = express.Router();
+requireNumericParams(router, ['messageId']);
 
 router.use(methodRateLimit(
     createIpLimiter('rte-users-read', 90, 350),
@@ -785,6 +683,17 @@ router.post('/email-change/request', authenticateToken, emailChangeRequestLimite
             return res.status(400).json({ message: 'That is already your current email address.' });
         }
 
+        // The email address controls password resets, so an open session alone must not be
+        // enough to change it. Checked before anything that depends on other accounts.
+        const { password, code: confirmCode } = req.body;
+        const confirmed = await verifyAccountConfirmation(req.user.id, password || confirmCode, {
+            action: 'email',
+            totpCode: confirmCode,
+        });
+        if (!confirmed.ok) {
+            return res.status(confirmed.status || 401).json({ message: confirmed.message, confirmationRequired: true });
+        }
+
         const [existingEmails] = await pool.execute(
             'SELECT id FROM users WHERE LOWER(email) = ? AND id != ?',
             [newEmail, req.user.id]
@@ -891,6 +800,8 @@ router.post('/email-change/confirm', authenticateToken, sensitiveActionLimiter, 
                     verification_token = NULL,
                     verification_token_hash = NULL,
                     verification_token_expires = NULL,
+                    reset_token = NULL,
+                    reset_token_expires = NULL,
                     token_version = COALESCE(token_version, 0) + 1,
                     updated_at = NOW()
                  WHERE id = ?`,
@@ -909,6 +820,7 @@ router.post('/email-change/confirm', authenticateToken, sensitiveActionLimiter, 
                         is_verified = 1,
                         email_verified = 1,
                         verification_token = NULL,
+                        reset_token = NULL,
                         updated_at = NOW()
                      WHERE id = ?`,
                     [newEmail, req.user.id]
@@ -920,18 +832,13 @@ router.post('/email-change/confirm', authenticateToken, sensitiveActionLimiter, 
 
         await logUserActivity(req.user.id, 'email_changed', `Email changed to ${newEmail}`, req);
 
-        const [sessionUser] = await pool.execute(
-            'SELECT username, token_version FROM users WHERE id = ?',
-            [req.user.id]
-        );
-        if (sessionUser.length) {
-            setSessionAuthCookie(res, {
-                userId: req.user.id,
-                username: sessionUser[0].username,
-                tokenVersion: sessionUser[0].token_version,
-                rememberMe: !!(req.user && req.user.rm),
-            });
-        }
+        await renewSession(req, res, req.user);
+        void sendSecurityAlert('email_changed', {
+            to: user.email,
+            username: user.username,
+            req,
+            details: { 'New address': maskEmail(newEmail) },
+        });
 
         res.json({
             message: 'Email address updated successfully.',
@@ -1086,7 +993,7 @@ router.get('/:username/profile', profileReadLimiter, optionalAuth, async (req, r
                 u.id, u.username, u.display_name, u.first_name, u.last_name,
                 u.profile_picture, u.banner_image, u.bio,
                 u.social_links, u.is_verified, u.is_banned, u.is_deactivated, u.is_archived,
-                u.account_status, u.created_at, u.updated_at,
+                u.account_status, u.ban_expires_at, u.deactivation_expires_at, u.created_at, u.updated_at,
                 (SELECT COUNT(*) FROM posts p WHERE p.author_id = u.id AND p.status = 'published') AS posts_count,
                 (SELECT COUNT(*) FROM wall_messages wm WHERE wm.user_id = u.id
                     AND wm.deleted_by_user_at IS NULL AND wm.deleted_by_moderator_at IS NULL) AS wall_messages_count,
@@ -1320,6 +1227,28 @@ router.get('/:username/wall', profileReadLimiter, optionalAuth, async (req, res)
     }
 });
 
+/** Mentions are capped the way comments cap them, so one message cannot notify the whole site. */
+async function notifyWallMentions({ author, mentions, wallUsername, messageId, where }) {
+    const name = _safeNameForNotification(author.first_name, author.display_name, author.username);
+    for (const mentionedUsername of uniqueMentions(mentions)) {
+        try {
+            const mentioned = await findPublicUserByUsername(pool, mentionedUsername);
+            if (!mentioned || Number(mentioned.id) === Number(author.id)) continue;
+            await createNotification({
+                userId: mentioned.id,
+                fromUserId: author.id,
+                type: 'mention',
+                title: 'You were mentioned',
+                message: `${name} mentioned you in a ${where}`,
+                data: { wall_username: wallUsername, wall_message_id: messageId },
+                actionUrl: `${process.env.BASE_URL || ''}/user/${wallUsername}#wall-message-${messageId}`,
+            });
+        } catch (error) {
+            console.error('Error creating mention notification:', error);
+        }
+    }
+}
+
 // Post message on user's wall
 router.post('/:username/wall', wallPostLimiter, authenticateToken, blockIfMuted, async (req, res) => {
     try {
@@ -1363,35 +1292,7 @@ router.post('/:username/wall', wallPostLimiter, authenticateToken, blockIfMuted,
             await adjustUserStat(userId, 'wall_messages_count', 1);
         }
 
-        // Create notifications for mentioned users
-        if (mentions && mentions.length > 0) {
-            for (const mentionedUsername of mentions) {
-                try {
-                    // Get the mentioned user's ID
-                    const mentionedUser = await findPublicUserByUsername(pool, mentionedUsername);
-
-                    if (mentionedUser) {
-                        const mentionedUserId = mentionedUser.id;
-
-                        // Don't notify the commenter about their own mention
-                        if (mentionedUserId !== authorId) {
-                            const mentionerName = _safeNameForNotification(req.user.first_name, req.user.display_name, req.user.username);
-                            await createNotification({
-                                userId: mentionedUserId,
-                                fromUserId: authorId,
-                                type: 'mention',
-                                title: 'You were mentioned',
-                                message: `${mentionerName} mentioned you in a wall message`,
-                                data: { wall_username: username, wall_message_id: messageId },
-                                actionUrl: `${process.env.BASE_URL || ''}/user/${username}#wall-message-${messageId}`
-                            });
-                        }
-                    }
-                } catch (error) {
-                    console.error('Error creating mention notification:', error);
-                }
-            }
-        }
+        await notifyWallMentions({ author: req.user, mentions, wallUsername: username, messageId, where: 'wall message' });
 
         // Create notification for wall owner (if not posting on own wall)
         if (userId !== authorId) {
@@ -1486,35 +1387,7 @@ router.post('/:username/wall/:messageId/reply', wallReplyLimiter, authenticateTo
         // Notify the wall owner about the new reply (if not replying to own wall)
         // Uses createNotification() below (line ~891) — removed duplicate direct SQL insert
 
-        // Create notifications for mentioned users
-        if (mentions && mentions.length > 0) {
-            for (const mentionedUsername of mentions) {
-                try {
-                    // Get the mentioned user's ID
-                    const mentionedUser = await findPublicUserByUsername(pool, mentionedUsername);
-
-                    if (mentionedUser) {
-                        const mentionedUserId = mentionedUser.id;
-
-                        // Don't notify the commenter about their own mention
-                        if (mentionedUserId !== authorId) {
-                            const mentionerName = _safeNameForNotification(req.user.first_name, req.user.display_name, req.user.username);
-                            await createNotification({
-                                userId: mentionedUserId,
-                                fromUserId: authorId,
-                                type: 'mention',
-                                title: 'You were mentioned',
-                                message: `${mentionerName} mentioned you in a wall reply`,
-                                data: { wall_username: username, wall_message_id: messageId },
-                                actionUrl: `${process.env.BASE_URL || ''}/user/${username}#wall-message-${messageId}`,
-                            });
-                        }
-                    }
-                } catch (error) {
-                    console.error('Error creating mention notification:', error);
-                }
-            }
-        }
+        await notifyWallMentions({ author: req.user, mentions, wallUsername: username, messageId, where: 'wall reply' });
 
         // Create notification for wall owner (if not replying on own wall)
         if (userId !== authorId) {
@@ -1611,7 +1484,7 @@ router.get('/:username/posts', profileReadLimiter, optionalAuth, async (req, res
 
 // Delete a wall message (only by the author or wall owner)
 // Edit wall message (author only)
-router.put('/:username/wall/:messageId', authenticateToken, wallMutateLimiter, async (req, res) => {
+router.put('/:username/wall/:messageId', authenticateToken, wallMutateLimiter, blockIfMuted, async (req, res) => {
     try {
         const { username, messageId } = req.params;
         const { content } = req.body;
@@ -1917,7 +1790,7 @@ router.put('/change-password', sensitiveActionLimiter, authenticateToken, async 
         // Update password and rotate token_version so other sessions are invalidated.
         try {
             await pool.execute(
-                'UPDATE users SET password = ?, updated_at = NOW(), token_version = COALESCE(token_version, 0) + 1 WHERE id = ?',
+                'UPDATE users SET password = ?, reset_token = NULL, reset_token_expires = NULL, updated_at = NOW(), token_version = COALESCE(token_version, 0) + 1 WHERE id = ?',
                 [hashedPassword, req.user.id]
             );
             invalidateUserSessions(req.user.id);
@@ -1931,8 +1804,10 @@ router.put('/change-password', sensitiveActionLimiter, authenticateToken, async 
 
         // Log password change activity
         await logUserActivity(req.user.id, 'password_changed', 'Password changed', req);
+        await renewSession(req, res, req.user);
+        void sendSecurityAlert('password_changed', { userId: req.user.id, req });
 
-        res.json({ message: 'Password changed successfully' });
+        res.json({ message: 'Password changed. Your other devices were signed out.' });
     } catch (error) {
         console.error('Change password error:', error);
         res.status(500).json({ message: 'Server error' });
@@ -1944,7 +1819,13 @@ router.put('/change-password', sensitiveActionLimiter, authenticateToken, async 
 /** Email a one-time code so OAuth users can confirm delete/disable without using email-as-password. */
 router.post('/request-account-confirm', sensitiveActionLimiter, authenticateToken, async (req, res) => {
     try {
-        const action = req.body && req.body.action === 'disable' ? 'disable' : 'delete';
+        const action = normalizeConfirmAction(req.body && req.body.action);
+        const wording = {
+            disable: { subject: 'Confirm account disable', verb: 'disable your account' },
+            delete: { subject: 'Confirm account deletion', verb: 'permanently delete your account' },
+            email: { subject: 'Confirm your email change', verb: 'change the email address of your account' },
+            two_factor: { subject: 'Confirm two-factor authentication', verb: 'turn on two-factor authentication' },
+        }[action];
         const [rows] = await pool.execute(
             'SELECT email, username, google_id, github_id FROM users WHERE id = ?',
             [req.user.id]
@@ -1957,12 +1838,12 @@ router.post('/request-account-confirm', sensitiveActionLimiter, authenticateToke
         const sent = await sendTemplatedEmail({
             to: user.email,
             category: 'critical',
-            subject: action === 'disable' ? 'Confirm account disable' : 'Confirm account deletion',
+            subject: wording.subject,
             title: 'Confirm account action',
             preheader: 'Use this code to confirm a sensitive account change',
             body: `
                 <h2>Hi ${String(user.username || '').replace(/[<>&]/g, '')},</h2>
-                <p>You requested a confirmation code to <strong>${action === 'disable' ? 'disable' : 'permanently delete'}</strong> your account.</p>
+                <p>You requested a confirmation code to <strong>${wording.verb}</strong>.</p>
                 <div style="text-align: center; margin: 28px 0;">
                     <span style="display: inline-block; font-size: 32px; font-weight: 700; letter-spacing: 8px; padding: 16px 28px; background: rgba(255,255,255,0.08); border-radius: 8px; font-family: monospace;">${code}</span>
                 </div>
@@ -2000,17 +1881,14 @@ router.delete('/delete-account', sensitiveActionLimiter, authenticateToken, asyn
         }
 
         const userId = req.user.id;
+        const { email, username } = req.user;
         // Kill JWTs / caches before the row disappears so replicas stop serving this user.
         await bumpAndInvalidateUserSessions(userId);
         await pool.execute('DELETE FROM users WHERE id = ?', [userId]);
         invalidateUserSessions(userId);
+        void sendSecurityAlert('account_deleted', { to: email, username, req });
 
-        res.clearCookie('authToken', {
-            httpOnly: true,
-            secure: isSecureCookie(),
-            sameSite: 'strict',
-            path: '/',
-        });
+        clearAuthCookie(res);
         res.json({ message: 'Account deleted successfully' });
     } catch (error) {
         console.error('Delete account error:', error);
@@ -2065,7 +1943,7 @@ router.put('/disable-account', sensitiveActionLimiter, authenticateToken, async 
         // from a trusted, configured origin. Falling back to the request Host
         // header would let an attacker poison the reactivation URL via Host
         // Header Injection when BASE_URL isn't set.
-        const trustedOrigin = getCanonicalEmailOrigin();
+        const trustedOrigin = getCanonicalBaseUrl();
         if (!trustedOrigin) {
             console.error('CRITICAL: BASE_URL is missing/invalid — cannot send reactivation email.');
             return res.status(500).json({ message: 'Account deactivation email could not be sent due to a server misconfiguration. Please contact support.' });
@@ -2094,17 +1972,13 @@ router.put('/disable-account', sensitiveActionLimiter, authenticateToken, async 
         });
 
         await pool.execute(
-            "UPDATE users SET is_deactivated = 1, account_status = 'deactivated', updated_at = NOW() WHERE id = ?",
+            'UPDATE users SET is_deactivated = 1, deactivation_expires_at = NULL, updated_at = NOW() WHERE id = ?',
             [req.user.id]
         );
+        await syncAccountStatus(req.user.id);
         await logUserActivity(req.user.id, 'account_disabled', 'User disabled their own account', req);
 
-        res.clearCookie('authToken', {
-            httpOnly: true,
-            secure: isSecureCookie(),
-            sameSite: 'strict',
-            path: '/',
-        });
+        clearAuthCookie(res);
         res.json({ message: `Account disabled successfully. A reactivation link has been sent to your email. ${CHECK_SPAM_FOLDER_HINT}` });
     } catch (error) {
         console.error('Disable account error:', error);

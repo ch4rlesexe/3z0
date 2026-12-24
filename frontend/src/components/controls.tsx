@@ -320,7 +320,7 @@ export function Reveal({ children, className, delay = 0 }: { children: ReactNode
 /* ─── Small shared pieces ──────────────────────────────────────────── */
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="rounded-md border border-line-strong bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-ink-3">
+    <kbd className="whitespace-nowrap rounded-md border border-line-strong bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-ink-3">
       {children}
     </kbd>
   );

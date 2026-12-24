@@ -5,6 +5,8 @@ const {
     setSetupInProgress,
     isFirstRunSetupAssetRequest,
     createSetupGateMiddleware,
+    probeSetupState,
+    startingUpHtml,
     buildSetupStatusPayload,
 } = require('../lib/setup-state');
 
@@ -31,8 +33,42 @@ describe('setup-state', () => {
 
     it('recognizes first-run asset paths', () => {
         expect(isFirstRunSetupAssetRequest({ path: '/setup' })).toBe(true);
-        expect(isFirstRunSetupAssetRequest({ path: '/js/csrf.js' })).toBe(true);
+        expect(isFirstRunSetupAssetRequest({ path: '/app-shell/assets/index.js' })).toBe(true);
         expect(isFirstRunSetupAssetRequest({ path: '/api/auth/login' })).toBe(false);
+    });
+
+    describe('probeSetupState', () => {
+        const fast = { baseDelayMs: 1, maxDelayMs: 2 };
+        beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}));
+        afterEach(() => jest.restoreAllMocks());
+
+        it('keeps asking while the database is down instead of offering setup', async () => {
+            const seen = [];
+            const probe = jest.fn(async () => {
+                seen.push(getSetupComplete());
+                if (probe.mock.calls.length < 4) throw Object.assign(new Error('down'), { code: 'ECONNREFUSED' });
+                return true;
+            });
+            await probeSetupState(probe, fast);
+            expect(probe).toHaveBeenCalledTimes(4);
+            expect(seen).toEqual([null, null, null, null]);
+            expect(getSetupComplete()).toBe(true);
+        });
+
+        it.each(['ER_NO_SUCH_TABLE', '42P01'])('offers setup when the tables are missing (%s)', async (code) => {
+            await probeSetupState(async () => { throw Object.assign(new Error('no table'), { code }); }, fast);
+            expect(getSetupComplete()).toBe(false);
+        });
+
+        it('does not overwrite a setup that finished meanwhile', async () => {
+            await probeSetupState(async () => { setSetupComplete(true); return false; }, fast);
+            expect(getSetupComplete()).toBe(true);
+        });
+    });
+
+    it('reloads the starting page without an inline script', () => {
+        expect(startingUpHtml()).toContain('http-equiv="refresh"');
+        expect(startingUpHtml()).not.toContain('<script');
     });
 
     it('fails closed while probing for HTML navigations', () => {

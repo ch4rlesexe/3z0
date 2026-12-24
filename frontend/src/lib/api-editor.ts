@@ -420,8 +420,11 @@ export interface RevisionDiffField {
   lines: { type: 'add' | 'remove' | 'equal' | 'skip'; text: string }[];
 }
 
+/** What restoring a revision puts back in the form. The cover, status and publish date stay as they are. */
+export type RestorableContent = Pick<EditorPost, 'title' | 'content' | 'excerpt' | 'categories' | 'tags'>;
+
 export interface RevisionDetail extends RevisionSummary {
-  excerpt: string;
+  restorable: RestorableContent;
   contentHtml: string;
   compareLabel: string;
   diff: RevisionDiffField[];
@@ -457,7 +460,7 @@ export async function getRevision(postId: string, revId: string): Promise<Revisi
   const compare = (diff?.compare_to ?? {}) as Raw;
   return {
     ...toRevision(d.revision),
-    excerpt: str(d.revision.excerpt),
+    restorable: toEditorPost(d.revision),
     contentHtml: str(d.revision.content_html),
     compareLabel: str(compare.label) || 'the next version',
     diff: (Array.isArray(diff?.fields) ? (diff!.fields as Raw[]) : []).map((f) => ({
@@ -470,13 +473,6 @@ export async function getRevision(postId: string, revId: string): Promise<Revisi
       })),
     })),
   };
-}
-
-/** POST …/restore {} → the post as restored; `content_raw` is the stored delta. */
-export async function restoreRevision(postId: string, revId: string): Promise<{ message: string; post: EditorPost }> {
-  const d = await send<{ message?: string; post: Raw }>('POST', `/api/posts/${enc(postId)}/revisions/${enc(revId)}/restore`, {});
-  const raw = { ...d.post, content: d.post.content_raw ?? d.post.content };
-  return { message: str(d.message) || 'Revision restored', post: toEditorPost(raw) };
 }
 
 /* ─── Comment lock ─────────────────────────────────────────────────── */
@@ -499,6 +495,7 @@ export interface AdminPost {
   author: string;
   date: string;
   status: PostStatus;
+  staffDisabled: boolean;
   views: number;
   comments: number;
   reactions: number;
@@ -547,6 +544,7 @@ export function toAdminPost(p: Raw): AdminPost {
     comments: num(p.comment_count),
     reactions: num(p.reaction_count),
     featured: !!p.is_featured,
+    staffDisabled: !!num(p.staff_disabled) || p.staff_disabled === true,
     commentsLocked: !!num(p.comments_locked) || p.comments_locked === true,
     category: str(p.category),
   };
@@ -578,9 +576,10 @@ export async function setFeatured(id: string, featured: boolean): Promise<boolea
   return d.featured != null ? !!d.featured : featured;
 }
 
-/** PATCH /api/posts/:id/disable {disabled}: archived ⇄ published. */
-export async function setDisabled(id: string, disabled: boolean): Promise<void> {
-  await send('PATCH', `/api/posts/${enc(id)}/disable`, { disabled });
+/** PATCH /api/posts/:id/disable {disabled}: archives the post, or puts it back as it was. @returns its new status */
+export async function setDisabled(id: string, disabled: boolean): Promise<PostStatus> {
+  const d = await send<Raw>('PATCH', `/api/posts/${enc(id)}/disable`, { disabled });
+  return asStatus(d.status);
 }
 
 /** DELETE /api/posts/:id: a hard delete. */

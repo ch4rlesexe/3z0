@@ -27,6 +27,7 @@ import { DeskShelf } from '../archive/DeskShelf';
 import { DateMenu, SortMenu, TagPicker, ViewToggle, type View } from '../archive/Toolbar';
 import { ArchiveCard, ArchiveRow, CardSkeleton, RowSkeleton } from '../archive/ArchiveCard';
 import { EASE_OUT, Kbd } from '../components/controls';
+import { SITE_NAME } from '../lib/site';
 
 const VIEW_KEY = '3z0-archive-view';
 
@@ -157,7 +158,7 @@ export function Articles({ posts }: { posts: Post[] | null }) {
         <div className="flex flex-wrap items-end gap-x-12 gap-y-5">
           <h1 className="display text-[clamp(3.1rem,8vw,6.25rem)] leading-[0.95] text-ink">All articles</h1>
           <p className="max-w-[40ch] pb-1.5 text-[15.5px] leading-relaxed text-ink-2 lg:ml-auto">
-            Research notes, write-ups and build logs from the 3Z0 community. Pick a desk, narrow by date or tag, or search for anything.
+            Research notes, write-ups and build logs from the {SITE_NAME} community. Pick a desk, narrow by date or tag, or search for anything.
           </p>
         </div>
 
@@ -254,7 +255,7 @@ export function Articles({ posts }: { posts: Post[] | null }) {
           )
         ) : status === 'error' ? (
           <Notice title="The archive didn’t load.">
-            <p>The 3Z0 server didn’t answer. Check that it’s running, then try again.</p>
+            <p>The server didn’t answer. Try again in a moment.</p>
             <button type="button" onClick={archive.retry} className={BUTTON}>
               Try again
             </button>
